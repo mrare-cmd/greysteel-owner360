@@ -3855,7 +3855,7 @@ async function rebuild() {
    default 24-month signal window uploads, so one person's setting never changes
    everyone's answers. Outreach notes are not uploaded: the Worker reads them live.
    Bump SNAP_VER when the row shape changes. */
-var SNAP_VER = "o2";
+var SNAP_VER = "o1";      /* the Worker pins this (MT_SNAP_VER.o360): the Terminal refuses and re-flags any other value. Change both together. */
 function snapClean(o) {   /* drop empty values so stored records stay small */
   if (Array.isArray(o)) { var a = o.map(snapClean).filter(function (x) { return x != null && !(typeof x === "object" && !Array.isArray(x) && !Object.keys(x).length); }); return a.length ? a : null; }
   if (o && typeof o === "object") { var r = {}; Object.keys(o).forEach(function (k) { var v = snapClean(o[k]); if (v != null && v !== "" && v !== false && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) r[k] = v; }); return r; }
