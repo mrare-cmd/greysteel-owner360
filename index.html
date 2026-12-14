@@ -570,7 +570,10 @@ tr.hidden-row td{opacity:.45}
 .oside{width:400px;flex-shrink:0;display:flex;flex-direction:column;background:var(--white);border-right:1px solid var(--border);min-height:0}
 .oside .ms-stats{grid-template-columns:repeat(4,1fr)}
 #oRegion{display:flex;width:100%}
-#oRegion button{flex:1 1 auto;padding:0 7px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#oRegion button{flex:1 1 auto;padding:0 5px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pRegion button,#msRegion button{padding:0 8px;font-size:11.5px;white-space:nowrap}
+#msRegion{display:flex;width:100%}
+#msRegion button{flex:1 1 auto;padding:0 5px;overflow:hidden;text-overflow:ellipsis}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:14px;border:1px solid var(--border);background:var(--white);font-size:12px;color:var(--text2);cursor:pointer;user-select:none;white-space:nowrap}
 .chip:hover{background:#f1f3f4}
@@ -777,7 +780,7 @@ tr.hidden-row td{opacity:.45}
     <div class="mark">O</div>
     <span class="brand-name">Greysteel</span><span class="brand-sep">|</span>
     <span class="brand-page">Owner 360</span>
-    <span id="verBadge" title="Page version">v10</span>
+    <span id="verBadge" title="Page version">v11</span>
   </div>
   <nav class="tabs">
     <button class="tab active" data-view="owners"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="tl">Owners</span></button>
@@ -831,7 +834,7 @@ tr.hidden-row td{opacity:.45}
       <div class="ms-count" id="oCount"></div>
       <div class="ms-list" id="oList"></div>
     </aside>
-    <div class="omain" id="omain"><div class="oempty"><div><div class="big">Pick an owner</div>Every owner in the LoanID markets, with PBS8, LoanID (Reonomy, Trepp, CoStar, Yardi, DC Recorder) and TOPA joined.<br>The list is ranked by why-call-now: maturing debt, expiring HAP contracts, TOPA filings, distress and hold period.</div></div></div>
+    <div class="omain" id="omain"><div class="oempty"><div><div class="big">Pick an owner</div>Every owner in the LoanID markets, with PBS8, LoanID (Reonomy, Trepp, CoStar, Yardi, land records) and TOPA joined.<br>The list is ranked by why-call-now: maturing debt, expiring HAP contracts, TOPA filings, distress and hold period.</div></div></div>
   </div></section>
 
   <!-- ======================= CALENDAR ======================= -->
@@ -922,15 +925,24 @@ var DAY = 864e5;
 (function (root) {
 "use strict";
 
-var BUILD_VERSION = 2;
+var BUILD_VERSION = 3;
 
 /* ------------------------------------------------------------ regions */
 var REGIONS = {      /* box = [south, west, north, east], generous: drops geocodes that landed in another state */
   hampton:       {name: "Hampton Roads", state: "VA", box: [36.48, -77.25, 37.35, -75.85]},
   dc:            {name: "Washington, DC", state: "DC", box: [38.78, -77.13, 39.0, -76.9]},
   montgomery:    {name: "Montgomery County", state: "MD", box: [38.92, -77.54, 39.36, -76.88]},
-  princegeorges: {name: "Prince George's County", state: "MD", box: [38.53, -77.1, 39.13, -76.66]}
+  princegeorges: {name: "Prince George's County", state: "MD", box: [38.53, -77.1, 39.13, -76.66]},
+  /* LoanID v66 (Baltimore City) and v71 (Northern Virginia: 16 counties and cities, Arlington to
+     Winchester and Fredericksburg). Boxes = LoanID's outlines (site/regions.geojson) plus a margin. */
+  baltimore:     {name: "Baltimore City", state: "MD", box: [39.18, -76.73, 39.39, -76.51]},
+  nova:          {name: "Northern Virginia", state: "VA", box: [38.22, -78.56, 39.48, -77.01]}
 };
+/* markets made of several towns that reuse street names: two records are one street only with the same
+   city or zip, or pins close together (LoanID's Hampton Roads rule, now Northern Virginia too) */
+var MULTI_CITY = {hampton: 1, nova: 1};
+/* shared mailing offices link owners within one metro only */
+var METRO = {hampton: "hr", baltimore: "balt"};          /* everything else: the DC area */
 function inBox(reg, lat, lng) { var b = REGIONS[reg] && REGIONS[reg].box; return !!(b && lat >= b[0] && lat <= b[2] && lng >= b[1] && lng <= b[3]); }
 /* PBS8 rows are national; these county names put a contract in a region.
    Hampton Roads = the seven cities LoanID covers. */
@@ -939,6 +951,8 @@ function pbs8Region(state, county) {
   if (state === "DC") return "dc";
   if (state === "MD" && c === "MONTGOMERY") return "montgomery";
   if (state === "MD" && (c === "PRINCE GEORGES" || c === "PRINCE GEORGE")) return "princegeorges";
+  if (state === "MD" && c === "BALTIMORE CITY") return "baltimore";
+  if (state === "VA" && /^(ARLINGTON|ALEXANDRIA|FAIRFAX|FALLS CHURCH|LOUDOUN|PRINCE WILLIAM|MANASSAS|MANASSAS PARK|STAFFORD|FREDERICKSBURG|WINCHESTER|FREDERICK|FAUQUIER|WARREN|CLARKE)( CITY| COUNTY)?$/.test(c)) return "nova";
   if (state === "VA" && /^(NORFOLK|VIRGINIA BEACH|CHESAPEAKE|PORTSMOUTH|NEWPORT NEWS|HAMPTON|SUFFOLK)( CITY)?$/.test(c)) return "hampton";
   return null;
 }
@@ -1051,7 +1065,7 @@ var FAMILIES = [
 /* co-op corporations, however spelled ("Coooperative", "Coopertive", "1705 Lanier Place NW Inc",
    "Netherlands Owners Inc"): each building is its own owner, never a sponsor */
 var COOP_RE = /CO+P+E?R?A?T+I?VE|\bCO ?OPS?\b|\bOWNERS (INC|CORP|CORPORATION)$|INTENTIONAL COMMUNITY|\bTENANTS? (INC|CORP)$|\b(NW|NE|SW|SE) INC$|^\d.*\bINC$/;
-var PUBLIC_RE = /\b(HOUSING AUTHORITY|REDEVELOPMENT AND HOUSING|HOUSING OPPORTUNIT(Y|IES) COMMISSION|HOUSING COMMISSION|HOUSING FINANCE AGENCY|UNITED STATES|USA|COMMONWEALTH OF|STATE OF|CITY OF|COUNTY OF|COUNTY COUNCIL|COUNTY GOVERNMENT|BOARD OF EDUCATION|DEPARTMENT OF|SECRETARY OF HOUSING|FEDERAL NATIONAL|FANNIE MAE|FREDDIE MAC|WASHINGTON METROPOLITAN AREA TRANSI(T|TY)|WASH METRO AREA TRANSIT|M A T A|DEPUTY MAYOR|WMATA|REVENUE AUTHORITY|ECONOMIC DEVELOPMENT AUTHORITY)\b|^(DISTRICT OF COLUMBIA|MONTGOMERY COUNTY|PRINCE GEORGES COUNTY|PRHA|NRHA|HRHA|CRHA|DCHA|HOC|[A-Z]{1,2} R AND H A|CITY OF [A-Z ]+|(NORFOLK|PORTSMOUTH|CHESAPEAKE|HAMPTON|SUFFOLK|NEWPORT NEWS|VIRGINIA BEACH) CITY)$/;
+var PUBLIC_RE = /\b(HOUSING AUTHORITY|REDEVELOPMENT AND HOUSING|HOUSING OPPORTUNIT(Y|IES) COMMISSION|HOUSING COMMISSION|HOUSING FINANCE AGENCY|UNITED STATES|USA|COMMONWEALTH OF|STATE OF|CITY OF|COUNTY OF|COUNTY COUNCIL|COUNTY GOVERNMENT|BOARD OF EDUCATION|DEPARTMENT OF|SECRETARY OF HOUSING|FEDERAL NATIONAL|FANNIE MAE|FREDDIE MAC|WASHINGTON METROPOLITAN AREA TRANSI(T|TY)|WASH METRO AREA TRANSIT|M A T A|DEPUTY MAYOR|WMATA|REVENUE AUTHORITY|ECONOMIC DEVELOPMENT AUTHORITY|MAYOR AND CITY COUNCIL|BOARD OF SUPERVISORS|REDEVELOPMENT AUTHORITY|REDEV AND HSNG AUTHORITY)\b|^((FAIRFAX|ARLINGTON|LOUDOUN|PRINCE WILLIAM|BALTIMORE|ANNE ARUNDEL|HOWARD|MONTGOMERY|PRINCE GEORGES) COUNTY (RHA|REDEVELOPMENT|HOUSING AND COMMUNITY|GOVERNMENT|MARYLAND|MD|VIRGINIA|VA)\b|COUNTY BOARD OF )|^(DISTRICT (OF )?COLUMBIA|MONTGOMERY COUNTY|PRINCE GEORGES COUNTY|PRHA|NRHA|HRHA|CRHA|DCHA|HOC|[A-Z]{1,2} R AND H A|CITY OF [A-Z ]+|(NORFOLK|PORTSMOUTH|CHESAPEAKE|HAMPTON|SUFFOLK|NEWPORT NEWS|VIRGINIA BEACH) CITY)$/;
 function ownerKind(al, npShare, nProps, display) {
   var names = al.map(function (a) { return a.k; });
   var all = names.join(" | ");
@@ -1059,7 +1073,7 @@ function ownerKind(al, npShare, nProps, display) {
   /* a housing authority sponsors through its own affiliates (HOC, PRHA): its group is public */
   if (share(PUBLIC_RE) >= 0.5 || share(AUTHORITY_RE) >= 0.15 || AUTHORITY_RE.test(nameKey(display))) return "Public";
   if (share(COOP_RE, true) >= 0.5) return "Co-op";
-  if (npShare >= 0.2 || /\b(MHP|HOUSING PARTNERSHIP|COMMUNITY HOUSING|MISSION FIRST|MANNA|JUBILEE HOUSING|NATIONAL HOUSING TRUST|NHP FOUNDATION|ENTERPRISE COMMUNITY|SOME|FOUNDATION|MINISTR|COMMUNITY DEVELOPMENT CORP|CDC|HABITAT FOR HUMANITY|VOLUNTEERS OF AMERICA|SALVATION ARMY|NONPROFIT|NON PROFIT|COMMUNITY BUILDERS|MERCY HOUSING|VICTORY HOUSING|WESLEY HOUSING|AHC|HOUSING UP)\b/.test(s(display).toUpperCase().replace(/[^A-Z0-9 ]/g, " "))) return "Non-profit";
+  if (npShare >= 0.2 || /\b(MHP|HOUSING PARTNERSHIP|COMMUNITY HOUSING|MISSION FIRST|MANNA|JUBILEE HOUSING|NATIONAL HOUSING TRUST|NHP FOUNDATION|ENTERPRISE COMMUNITY|SOME|FOUNDATION|MINISTR|COMMUNITY DEVELOPMENT CORP(ORATION)?|CDC|TRUE GROUND|HOMES FOR AMERICA|BON SECOURS|EPISCOPAL HOUSING|CATHOLIC CHARITIES|HABITAT FOR HUMANITY|VOLUNTEERS OF AMERICA|SALVATION ARMY|NONPROFIT|NON PROFIT|COMMUNITY BUILDERS|MERCY HOUSING|VICTORY HOUSING|WESLEY HOUSING|AHC|HOUSING UP)\b/.test(s(display).toUpperCase().replace(/[^A-Z0-9 ]/g, " "))) return "Non-profit";
   if (names.length && names.every(function (n) { return isPerson(n); }) && isPerson(display)) return "Individual";
   return "Private";
 }
@@ -1090,7 +1104,7 @@ function yardiLine(line, lat, lng, reg) {
 }
 var UNIT_RE = /\s+(STE|SUITE|UNIT|APT|APARTMENT|#|FL|FLR|FLOOR|RM|ROOM|BLDG|BUILDING|PMB|DEPT|OFC|OFFICE)\b.*$|\s+#\S*.*$/;
 function addrTokens(line) {
-  var t = s(line).toUpperCase().replace(/\b([NS])\.\s?([EW])\.?(?=\s|,|$)/g, "$1$2").replace(/[.,]/g, " ").replace(/\s+/g, " ").trim();
+  var t = s(line).toUpperCase().replace(/\b([NS])\.\s?([EW])\.?(?=\s|,|$)/g, "$1$2").replace(/['\u2019]/g, "").replace(/([A-Z])-(?=[A-Z])/g, "$1 ").replace(/[.,]/g, " ").replace(/\s+/g, " ").trim();
   return t.split(" ").map(function (w) { return SUF[w] || w; }).join(" ");
 }
 /* "1300-1310 Fairmont St NW" -> {lo:1300, hi:1310, street:"FAIRMONT ST NW"} */
@@ -1171,6 +1185,8 @@ function hqKey(full) {
   if (!/^\d/.test(st) || /\b(P ?O BOX|BOX|LOCKBOX|PMB)\b/.test(st)) return "";
   return st + "|" + cs.c.toUpperCase() + "|" + cs.s;
 }
+/* public lenders whose small loans sit behind the real debt (LoanID's SUBSIDY_LENDER) */
+var SUBSIDY_LENDER = /district\s*(of|\/)\s*columbia|\bdept\b|department\s*(of|\/)|mayor\s*(&|and)\s*c(i)?ty\s*council|community\s*dev\s*adm|affordable\s*h(ou)?s(i)?ng\s*tr|\bdhcd\b|amazon|housing\s*production|redevelop|\bcity\s*of\b|\bcounty\s*of\b|^commonwealth\b|\bstate\s*of\b|cmnty\s*dev\s*(admin|corp)|community\s*development\s*(admin|corp)|h(ou)?s(i)?ng\s*authori/i;
 function cityState(full) {
   var parts = s(full).toUpperCase().replace(/_X0000_/g, "").split(/\s*,\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
   if (parts.length < 2) return null;
@@ -1200,10 +1216,30 @@ DSU.prototype.union = function (a, b) { a = this.find(a); b = this.find(b); if (
      topa:   {sheets: {<slug>: sheet}, overlay: overlay.json, comps: comps.json, index: index.json},
      overlay: owner360 overlay.json (for "not the same owner" corrections),
      today:  "YYYY-MM-DD", by: "<email>" }                              */
-var HQGEO = {}, HQCITY = {};
+/* brokerages, law firms and title companies that CoStar sometimes puts in the buyer field */
+var NOT_BUYER_RE = /\b(RE MAX|REMAX|KELLER WILLIAMS|CENTURY 21|COLDWELL BANKER|LONG AND FOSTER|BERKSHIRE HATHAWAY|SOTHEBY|EXP REALTY|HOWARD HANNA|ROSE AND WOMBLE|LAWYERS?|ATTORNEYS?|LAW FIRM|LAW OFFICES?|LAW GROUP|HIRSCHLER|WILLIAMS MULLEN|KAUFMAN AND CANOLES|TITLE COMPANY|TITLE AND ESCROW|SETTLEMENT SERVICES)\b/;
+var HQGEO = {}, HQCITY = {}, YWEB = {}, YHQ = {};
+function yDom(w) { var d = s(w).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, ""); return d && !FREE_MAIL.test(d) ? d : ""; }
 function build(input, log) {
   /* HQ map points: the cache build.js keeps (--geocode adds to it), plus whatever the previous build knew */
   HQGEO = {};
+  /* Yardi across every market: the owner name most used on each website, and whose headquarters each
+     owner address is */
+  YWEB = {}; YHQ = {};
+  var yCount = {};
+  Object.keys(input.loanid || {}).forEach(function (rg) {
+    ((input.loanid[rg] || {}).yardi || []).forEach(function (r) {
+      var d = yDom(r.owner_website), o = s(r.owner);
+      if (d && o) { var c0 = yCount[d] || (yCount[d] = {}); c0[o] = (c0[o] || 0) + 1; }
+    });
+  });
+  Object.keys(yCount).forEach(function (d) { YWEB[d] = Object.keys(yCount[d]).sort(function (a, b) { return yCount[d][b] - yCount[d][a] || (a < b ? -1 : 1); })[0]; });
+  Object.keys(input.loanid || {}).forEach(function (rg) {
+    ((input.loanid[rg] || {}).yardi || []).forEach(function (r) {
+      var o = YWEB[yDom(r.owner_website)] || s(r.owner), mk = mailKey(s(r.owner_address), zip5(r.owner_zip));
+      if (o && mk && mk.bldg) { var h0 = YHQ[mk.bldg] || (YHQ[mk.bldg] = {}); h0[nameKey(o)] = (h0[nameKey(o)] || 0) + 1; }
+    });
+  });
   ((input.prev && input.prev.owners) || []).forEach(function (po) { if (po.hq && po.hq.a && po.hq.ll) { var k0 = hqKey(po.hq.a); if (k0) HQGEO[k0] = po.hq.ll; } });
   Object.keys(input.hqGeo || {}).forEach(function (k0) { if (input.hqGeo[k0]) HQGEO[k0] = input.hqGeo[k0]; });
   /* an HQ with only a PO box or an unplaceable street still gets a star, at the middle of the other HQs
@@ -1270,20 +1306,48 @@ function build(input, log) {
 
     /* ---- LoanID: Trepp loans, collapsed on trepp_real_id ---- */
     var byReal = {};
-    (L[reg].trepp || []).forEach(function (r) {
+    /* LoanID v64 / v71: nursing homes, assisted living and mobile-home parks file as multifamily in Trepp: left out */
+    (L[reg].trepp || []).filter(function (r) { return !/nursing|\bicf\b|assisted|skilled|memory care|\bhospital\b|health ?care|mobile home|manufactured/i.test(s(r.trepp_subtype)); }).forEach(function (r) {
       var k = s(r.trepp_real_id) || ("x" + s(r.loan_number) + s(r.address));
       (byReal[k] = byReal[k] || []).push(r);
     });
     Object.keys(byReal).forEach(function (k) {
-      var rows = byReal[k], r0 = rows[0];
+      var rows = byReal[k];
+      /* the same loan stored twice (Trustee ID "534349676.0" and 534349676): keep its newest copy, and a
+         watchlist / special-servicing "Yes" from either (LoanID v64-v65) */
+      var tid = function (r) { var x = s(r.trustee_loan_id); return x === "-" ? "" : x.replace(/\.0+$/, ""); }, newest = {};
+      rows.forEach(function (r) { var i = tid(r); if (i && (!newest[i] || (num(r.id) || 0) > (num(newest[i].id) || 0))) newest[i] = r; });
+      rows = rows.filter(function (r) {
+        var i = tid(r), keep = i && newest[i];
+        if (!keep || keep === r) return true;
+        ["watchlist_status", "spec_serv_status"].forEach(function (f) { if (/^yes$/i.test(s(r[f]))) keep[f] = "Yes"; });
+        if (num(keep.latitude) === null && num(r.latitude) !== null) { keep.latitude = r.latitude; keep.longitude = r.longitude; }
+        return false;
+      });
+      var r0 = rows[0];
       rows.forEach(function (r) { if ((num(r.number_of_units) || 0) > (num(r0.number_of_units) || 0)) r0 = r; });
+      var ms = function (v) { var d0 = day(v), x = d0 ? Date.parse(d0 + "T00:00:00Z") : NaN; return isNaN(x) ? null : x; };
+      var units0 = num(r0.number_of_units) || 0;
       var loans = rows.map(function (r) {
-        var bal = num(r.current_balance), mat = day(r.maturity_date);
-        return {name: s(r.loan_name), src: s(r.source), deal: s(r.deal_type), cat: s(r.category), orig: title(r.originator), bal: bal, obal: num(r.original_balance),
+        var bal = num(r.current_balance), mat = day(r.maturity_date), o = ms(r.origination_date), m = ms(r.maturity_date), sd = ms(r.sales_date);
+        /* refinanced (LoanID v64/v67): a later loan of at least 70% of this balance, taken out within 24
+           months before this one matures or after it (LoanID applies it to facility tranches too:
+           the 2024 BX AIR loans were replaced by BX 2026-AIRC). */
+        var sup = !!((bal || 0) > 0 && o !== null && m !== null && rows.some(function (u) {
+          var uo = ms(u.origination_date);
+          return u !== r && uo !== null && uo > o && uo >= m - 730 * 864e5 && (num(u.current_balance) || 0) >= 0.7 * bal;
+        }));
+        /* released (LoanID v71): a single-asset securitization's allocation, when the property sold after
+           the loan was made and no other note from that origination is live in another deal */
+        var rel = /single asset/i.test(s(r.category)) && sd !== null && o !== null && sd > o + 30 * 864e5 &&
+          !rows.some(function (u) { return u !== r && day(u.origination_date) === day(r.origination_date) && !/single asset/i.test(s(u.category)); });
+        /* a small public loan (under $5k a unit from a housing agency) is not a refinance trigger (LoanID v71) */
+        var pub = (bal || 0) > 0 && units0 > 0 && bal / units0 < 5000 && SUBSIDY_LENDER.test(s(r.originator));
+        return {sup: sup || undefined, rel: rel ? day(r.sales_date) : undefined, pub: pub || undefined, name: s(r.loan_name), src: s(r.source), deal: s(r.deal_type), cat: s(r.category), orig: title(r.originator), bal: bal, obal: num(r.original_balance),
           sec: s(r.securitization_name_id), np: int(r.number_of_properties), alloc: num(r.allocated_balance_pct), mp: /^y/i.test(s(r.multiproperty_loan)),
           rate: num(r.loan_rate), rt: s(r.rate_type), amort: s(r.amortization_type), od: day(r.origination_date), mat: mat,
-          open: day(r.model_first_open_date), pre: s(r.current_prepayment_restriction), dscr: num(r.dscr_ncf) || num(r.dscr_noi), ltv: num(r.ltv),
-          wl: /^y/i.test(s(r.watchlist_status)), ss: /^y/i.test(s(r.spec_serv_status)) || !!s(r.special_servicer_transfer_reason),
+          open: day(r.model_first_open_date), pre: s(r.current_prepayment_restriction), dscr: num(r.dscr_noi) || num(r.dscr_ncf), ltv: num(r.ltv),
+          wl: /^y/i.test(s(r.watchlist_status)), ss: /^y/i.test(s(r.spec_serv_status)), tdq: num(r.num_times_known_delinquent_last_12_months) || undefined,
           dq: s(r.delinquency_status), occ: num(r.occupancy_pct), noi: num(r.noi), ssr: s(r.special_servicer_transfer_reason),
           past: num(r.periods_past_maturity), mod: s(r.modified_loan_description), wo: s(r.workout_strategy),
           dead: bal === 0 && mat && mat < today};
@@ -1296,6 +1360,7 @@ function build(input, log) {
         owner: names.length ? {name: names[0], alt: names.slice(1), mail: mail, email: s(r0.owner_1_email).toLowerCase(), phone: phone(r0.owner_1_phone),
                start: "", src: "Trepp"} : null,
         alsoOwners: [s(r0.owner_2_name), s(r0.owner_3_name)].join(";").split(/\s*;\s*/).filter(function (x) { return nameKey(x); }),
+        lots: uniq(rows.map(function (r) { return s(r.assessor_parcel_num).toUpperCase().replace(/\s+/g, ""); }).filter(function (x) { return /^\d{2}-\d{8}$/.test(x); })),
         d: {real: k, loans: loans, sub: s(r0.trepp_subtype), occ: num(r0.occupancy_pct), lastSale: day(r0.sales_date), lastPrice: num(r0.sales_price),
             lastBuyer: s(r0.first_buyer_name), lastSeller: s(r0.first_seller_name), asr: num(r0.asr_total_value), market: s(r0.trepp_submarket)}});
     });
@@ -1303,7 +1368,13 @@ function build(input, log) {
     /* ---- LoanID: Yardi Matrix (one per apartment property, 50+ units; DC only for now) ----
        Yardi names the parent owner ("Vesta Corporation"), not the single-asset entity,
        with a contact, phone and website, plus the manager and any special servicer. */
-    (L[reg].yardi || []).forEach(function (r) {
+    (L[reg].yardi || []).filter(function (r) { return !/\b(prospective|planned|under construction)\b/i.test(s(r.property_special_status)); }).forEach(function (r) {
+      /* Yardi spells one organisation several ways ("Wesley Housing" / "Wesley Housing Development
+         Corporation") and sometimes keeps a prior owner's name on a row that already carries the new
+         owner's website (Belvedere: "Lenkin, Ronald L." with mhpartners.org): the name most used on
+         a website is the owner */
+      var canon = YWEB[yDom(r.owner_website)];
+      if (canon && s(r.owner) && canon !== s(r.owner)) r = Object.assign({}, r, {owner: canon});
       var web = s(r.owner_website).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
       var person = [s(r.owner_contact_first_name), s(r.owner_contact_last_name)].join(" ").trim();
       var mgr = [s(r.manager_contact_first_name), s(r.manager_contact_last_name)].join(" ").trim();
@@ -1319,7 +1390,7 @@ function build(input, log) {
         contacts: contacts,
         d: {name: s(r.property_name), status: s(r.property_special_status), impr: s(r.impr_rating), loc: s(r.loc_rating), sub: s(r.submarket),
             owner: s(r.owner), web: web, mgr: s(r.manager), mgrWeb: s(r.manager_website), ss: s(r.special_servicer),
-            mgrBldg: (mailKey(s(r.manager_address), r.manager_zip) || {}).bldg || "", mgrSame: sameOrg(r.owner, r.manager),
+            mgrBldg: (mailKey(s(r.manager_address), r.manager_zip) || {}).bldg || "", mgrSame: sameOrg(r.owner, r.manager) || !!(yDom(r.owner_website) && yDom(r.owner_website) === yDom(r.manager_website)),
             ssContact: [s(r.special_servicer_contact_first_name), s(r.special_servicer_contact_last_name)].join(" ").trim(),
             ssPhone: phone(r.special_servicer_contact_phone_number), sqft: num(r.sqft)}});
     });
@@ -1344,7 +1415,7 @@ function build(input, log) {
             bb: [s(r.buyers_broker_agent_first_name), s(r.buyers_broker_agent_last_name)].join(" ").trim(),
             lender: s(r.first_trust_deed_lender), loan: num(r.first_trust_deed_balance), aff: s(r.affordable_type),
             portfolio: s(r.portfolio_name || r.multi_sale_name), cls: s(r.building_class)},
-        lots: uniq([s(r.parcel_number_1_min), s(r.parcel_number_2_max)].map(function (x) { return x.toUpperCase().replace(/\s+/g, ""); }).filter(function (x) { return /^[A-Z0-9]+-\d{4}$/.test(x); }))});
+        lots: uniq([s(r.parcel_number_1_min), s(r.parcel_number_2_max)].map(function (x) { return x.toUpperCase().replace(/\s+/g, ""); }).filter(function (x) { return /^[A-Z0-9]+-\d{4}$/.test(x) || /^\d{2}-\d{8}$/.test(x); }))});
     });
   });
 
@@ -1403,50 +1474,85 @@ function build(input, log) {
     var nameWords = function (n) { return nameKey(n).split(" ").filter(function (w) { return w.length >= 4 && !/^(STREET|AVENUE|PLACE|ROAD|NORTHWEST|NORTHEAST|SOUTHWEST|SOUTHEAST|PROPERTIES|HOLDINGS|PARTNERS|ASSOCIATES|APARTMENTS|GROUP|TRUST|UNITED|STATES|AMERICA|DISTRICT|COLUMBIA)$/.test(w); }); };
     /* the recorder indexes people LAST FIRST ("RINGER MARVIN TERRELL") */
     var flipPerson = function (n) { var w = s(n).split(/\s+/); return isPerson(n) && n.indexOf(",") < 0 && w.length >= 2 && w.length <= 3 ? w.slice(1).concat(w[0]).join(" ") : s(n); };
-    /* LoanID v58: what became of each lot's foreclosure, read from the land records (data_rod_lots.json):
-       active / sold / deed_in_lieu / paid_off / cancelled / not_foreclosure, a scheduled sale date, a summary */
-    var rodLot = {};
-    ((L[reg].rod_lots && L[reg].rod_lots.lots) || []).forEach(function (l) { if (l && l.key) rodLot[s(l.key)] = l; });
-    (L[reg].rod || []).forEach(function (f) {
-      var borrowers = (f.borrowers || []).map(s).filter(Boolean), lenders = (f.lenders || []).map(s).filter(Boolean), blanket = (f.parcels || []).length >= 6;
-      /* LoanID calls a party the borrower only when it matches the tax roll, so on ground leases, recent
-         sales and squeezed tax names ("O S S LLC") the borrower LLC is listed with the lenders. With no
-         borrower named: a party that is the tax owner is the borrower; failing that, when the filing has
-         a recognisable lender, the parties that are not lenders are the borrowers */
-      if (!borrowers.length && lenders.length > 1) {
-        var taxKeys = (f.parcels || []).map(function (x) { return squeeze(x && x.owner); }).filter(Boolean);
+    /* LoanID v58-v70: one record per lot in <market>/data_rod_lots.json with every trigger filing on it
+       (substitute trustee APPT, foreclosure notices FOR / FORE / FORA / FORM, cancellation NOTF, trustee's
+       deed TSTD, loan assignment ASST, Maryland lis pendens LISP and court foreclosure case CASE), what
+       became of it (status: active / sold / deed_in_lieu / assigned / paid_off / cancelled /
+       not_foreclosure), a scheduled sale date and a summary. DC keys are square-lot, Montgomery keys are
+       SDAT tax accounts "DD-AAAAAAAA". data_rod.json (substitute trustees only, LoanID keeps it for us)
+       still tells how many parcels a filing covers, and stands in when a market has no lots file. */
+    var lotsFile = ((L[reg].rod_lots && L[reg].rod_lots.lots) || []).filter(function (l) { return l && l.key && l.multifamily !== false; });
+    var docParcels = {}, docLots = {};
+    (L[reg].rod || []).forEach(function (f) { docParcels[s(f.doc)] = (f.parcels || []).length; });
+    if (!lotsFile.length && (L[reg].rod || []).length) {
+      var synth = {};
+      (L[reg].rod || []).forEach(function (f) {
+        (f.parcels || []).filter(function (x) { return x && x.multifamily; }).forEach(function (x) {
+          var l = synth[s(x.key)] || (synth[s(x.key)] = Object.assign({}, x, {triggers: []}));
+          l.triggers.push({doc: f.doc, code: "APPT", type: "Appointment of substitute trustee", recorded: f.recorded, lenders: f.lenders, borrowers: f.borrowers, trustees: f.trustees, related: f.related, link: f.link});
+        });
+      });
+      lotsFile = Object.keys(synth).map(function (k) { return synth[k]; });
+    }
+    var docOwners = {};
+    lotsFile.forEach(function (l) { var seenDoc = {}; (l.triggers || []).forEach(function (f) { var d0 = s(f.doc); if (!seenDoc[d0]) { seenDoc[d0] = 1; docLots[d0] = (docLots[d0] || 0) + 1; (docOwners[d0] = docOwners[d0] || {})[squeeze(l.owner)] = 1; } }); });
+    (L[reg].rod || []).forEach(function (f) { (f.parcels || []).forEach(function (x) { if (x && s(x.owner)) (docOwners[s(f.doc)] = docOwners[s(f.doc)] || {})[squeeze(x.owner)] = 1; }); });
+    var rodSrc = reg === "dc" ? "DC Recorder" : REGIONS[reg].name.replace(/ (County|City)$/, "") + " land records";
+    lotsFile.forEach(function (x) {
+      var line = s(x.address).replace(/\s+WASHINGTON\s+DC\s+\d{5}(-\d{4})?\s*$/i, "").replace(/\s*#\s*\S+$/, "").trim();   /* the tax roll adds the unit ("# 501") */
+      var tax = s(x.owner), tw = nameWords(tax);
+      var lotSt = s(x.status), lotSale = day(x.sale_date), lotSum = s((x.summary || {}).text);
+      (x.triggers || []).forEach(function (f) {
+        var code = s(f.code).toUpperCase() || "APPT";
+        var grantors = (f.grantors || []).map(s).filter(Boolean), grantees = (f.grantees || []).map(s).filter(Boolean);
+        var borrowers = (f.borrowers || []).map(s).filter(Boolean), lenders = (f.lenders || []).map(s).filter(Boolean);
+        var blanket = Math.max(docParcels[s(f.doc)] || 0, docLots[s(f.doc)] || 0) >= 6;
+        /* LoanID calls a party the borrower only when it matches the tax roll, so on ground leases, recent
+           sales and squeezed tax names ("O S S LLC") the borrower LLC is listed with the lenders. With no
+           borrower named: a party that is the tax owner is the borrower; failing that, when the filing has
+           a recognisable lender, the parties that are not lenders are the borrowers */
         var isLender = function (n) { return /\b(BANK|MORTGAGE|LENDING|SAVINGS|SERVICING|CREDIT|FSB|FINANCIAL|TRUST|REIT|FUND|LOAN|NATIONAL ASSOCIATION|N\.?A\.?)\b/i.test(n); };
-        var own = lenders.filter(function (n) { return taxKeys.indexOf(squeeze(n)) >= 0; });
-        if (!own.length && lenders.some(isLender)) own = lenders.filter(function (n) { return !isLender(n); });
-        if (own.length && own.length < lenders.length) { borrowers = own; lenders = lenders.filter(function (n) { return own.indexOf(n) < 0; }); }
-      }
-      (f.parcels || []).filter(function (x) { return x && x.multifamily; }).forEach(function (x) {
-        var line = s(x.address).replace(/\s+WASHINGTON\s+DC\s+\d{5}(-\d{4})?\s*$/i, "").replace(/\s*#\s*\S+$/, "").trim();   /* the tax roll adds the unit ("# 501") */
-        var deed = (f.related || []).filter(function (r) { return r && r.type === "TRUST"; })[0];
-        var tax = s(x.owner), same = borrowers.filter(function (b) { return squeeze(b) && squeeze(b) === squeeze(tax); })[0];
-        var tw = nameWords(tax), shares = borrowers.some(function (b) { var bw = nameWords(b); return tw.some(function (w) { return bw.indexOf(w) >= 0; }); });
+        if (!borrowers.length && lenders.length > 1) {
+          var own = lenders.filter(function (n) { return squeeze(n) && squeeze(n) === squeeze(tax); });
+          if (!own.length && lenders.some(isLender)) own = lenders.filter(function (n) { return !isLender(n); });
+          if (own.length && own.length < lenders.length) { borrowers = own; lenders = lenders.filter(function (n) { return own.indexOf(n) < 0; }); }
+        }
+        /* a loan assignment lists the old lender and the borrower as grantors and the new holder as grantee */
+        if (code === "ASST" && !lenders.length) {
+          var bo = grantors.filter(function (n) { return squeeze(n) && squeeze(n) === squeeze(tax); });
+          if (!borrowers.length) borrowers = bo;
+        }
+        var same = borrowers.filter(function (b) { return squeeze(b) && squeeze(b) === squeeze(tax); })[0];
+        var shares = borrowers.some(function (b) { var bw = nameWords(b); return tw.some(function (w) { return bw.indexOf(w) >= 0; }); });
         /* a blanket filing (a school's financing over 32 lots) names lots its borrower does not own:
-           keep a lot there only when the tax roll's owner is one of the borrowers */
-        if (blanket && !same && !shares) return;
+           when a filing covers 6+ lots with more than one tax owner, keep a lot only when its owner is one
+           of the filing's parties. One complex on many lots (Forest Cove, Huntwood Courts: one owner) is
+           kept whole; assignments, notices and trustee's deeds name their parties as grantors / grantees. */
+        var parties = borrowers.concat(grantors, grantees);
+        var party = parties.some(function (b) { return squeeze(b) && squeeze(b) === squeeze(tax); }) || parties.some(function (b) { var bw = nameWords(b); return tw.some(function (w) { return bw.indexOf(w) >= 0; }); });
+        if (blanket && Object.keys(docOwners[s(f.doc)] || {}).length > 1 && !same && !shares && !party) return;
         /* owner = the tax roll's owner (what LoanID shows), in the borrower's spelling when they are the
            same entity ("263716TH ST NW LLC" = "2637 16th ST NW LLC"); a borrower alone only if it is not a lender or trust */
         /* "OSS, L.L.C." -> "OSS LLC" (a comma would read as LAST, FIRST) */
-        if (same) same = same.replace(/,\s*([A-Za-z.]+)\s*$/, function (m, x) { var y = x.replace(/\./g, ""); return /^(LLC|LP|LLP|PLLC|INC|LTD|CORP)$/i.test(y) ? " " + y.toUpperCase() : m; });
+        if (same) same = same.replace(/,\s*([A-Za-z.]+)\s*$/, function (m, y0) { var y = y0.replace(/\./g, ""); return /^(LLC|LP|LLP|PLLC|INC|LTD|CORP)$/i.test(y) ? " " + y.toUpperCase() : m; });
         var nm = same || tax || flipPerson(borrowers[0] || "");
         if (!tax && nm && (INVESTOR_RE.test(nameKey(nm)) || /\b(TRUST \d|\d{4} [A-Z]+\d|MORTGAGE|LOAN)\b/.test(nameKey(nm)))) nm = "";
+        var deed = (f.related || []).filter(function (r) { return r && r.type === "TRUST"; })[0];
         nD++;
-        addRec({src: "D", reg: reg, line: line, city: "Washington", zip: zip5(x.address), lat: num(x.lat), lng: num(x.lon),
+        addRec({src: "D", reg: reg, line: line, city: reg === "dc" ? "Washington" : s(x.city), zip: zip5(x.zip || x.address), lat: num(x.lat), lng: num(x.lon),
           units: int(x.units), yb: int(x.year_built), name: "", rodKey: s(x.key),
           /* the lots of one complex on one filing (same square, same tax owner) are one property */
-          rodGroup: s(f.doc) + "|" + s(x.key).split("-")[0] + "|" + squeeze(tax),
-          owner: nm ? {name: nm, start: "", src: "DC Recorder"} : null,
-          d: {doc: s(f.doc), date: day(f.recorded), trustees: (f.trustees || []).map(s).filter(Boolean).slice(0, 6), lenders: lenders.slice(0, 4),
-              borrowers: borrowers.slice(0, 4), deed: deed ? s(deed.doc) : "", link: s(f.link), key: s(x.key), use: s(x.use), taxOwner: s(x.owner),
-              st: s((rodLot[s(x.key)] || {}).status), sale: day((rodLot[s(x.key)] || {}).sale_date), sum: s(((rodLot[s(x.key)] || {}).summary || {}).text)}});
+          rodGroup: s(f.doc) + "|" + (reg === "dc" ? s(x.key).split("-")[0] : s(x.key)) + "|" + squeeze(tax),
+          owner: nm ? {name: nm, start: "", src: rodSrc} : null,
+          d: {doc: s(f.doc), date: day(f.recorded), code: code, type: s(f.type), trustees: (f.trustees || []).map(s).filter(Boolean).slice(0, 6), lenders: lenders.slice(0, 4),
+              borrowers: borrowers.slice(0, 4), from: code === "ASST" ? grantors.filter(function (n) { return borrowers.indexOf(n) < 0; }).slice(0, 3) : undefined,
+              to: code === "ASST" || code === "TSTD" ? grantees.slice(0, 3) : undefined, court: s(f.court) || undefined,
+              deed: deed ? s(deed.doc) : "", link: s(f.link), key: s(x.key), use: s(x.use), taxOwner: s(x.owner), src: rodSrc,
+              st: lotSt, sale: lotSale, sum: lotSum}});
       });
     });
   });
-  log("DC Recorder substitute-trustee lots: " + nD);
+  log("Land-record filings on apartment lots (DC Recorder, Montgomery): " + nD);
 
   /* ---- TOPA (DC): every multifamily-relevant DHCD filing is an event ---- */
   var TOPA_KINDS = {
@@ -1491,15 +1597,17 @@ function build(input, log) {
   }
   var byLot = {}, byRod = {}, byRodGroup = {};
   recs.forEach(function (r) {
-    if (r.reg !== "dc") return;
-    if (r.src === "R") { var k = apnKey(r.d.apn); if (k) (byLot[k] = byLot[k] || []).push(r.i); }
-    if (r.src === "C") (r.lots || []).forEach(function (k2) { (byLot[k2] = byLot[k2] || []).push(r.i); });      /* CoStar's parcel numbers are the same square-lot */
+    /* lot keys are only comparable inside one market (DC square-lot, Montgomery tax account) */
+    if (r.reg !== "dc" && r.reg !== "montgomery") return;
+    if (r.src === "R" && r.reg === "dc") { var k = apnKey(r.d.apn); if (k) (byLot[r.reg + "|" + k] = byLot[r.reg + "|" + k] || []).push(r.i); }
+    if (r.src === "C" || r.src === "T") (r.lots || []).forEach(function (k2) { (byLot[r.reg + "|" + k2] = byLot[r.reg + "|" + k2] || []).push(r.i); });      /* CoStar's and Trepp's parcel numbers are the same key */
   });
   recs.forEach(function (r) {
     if (r.src === "D") {
-      if (byRod[r.rodKey] !== undefined) P.union("r" + byRod[r.rodKey], "r" + r.i); else byRod[r.rodKey] = r.i;   /* every filing on one lot */
+      var rk = r.reg + "|" + r.rodKey;
+      if (byRod[rk] !== undefined) P.union("r" + byRod[rk], "r" + r.i); else byRod[rk] = r.i;   /* every filing on one lot */
       if (byRodGroup[r.rodGroup] !== undefined) P.union("r" + byRodGroup[r.rodGroup], "r" + r.i); else byRodGroup[r.rodGroup] = r.i;
-      var lots = byLot[r.rodKey];
+      var lots = byLot[rk];
       if (lots) { lots.forEach(function (o) { P.union("r" + o, "r" + r.i); }); r.site = parseSite(r.line); r.d.how = "lot"; return; }
       r.d.how = "address";
     }
@@ -1507,7 +1615,7 @@ function build(input, log) {
     var site = parseSite(r.line);
     r.site = site;
     if (!site) return;
-    r.cityKey = r.reg === "hampton" ? s(r.city).toUpperCase() : "";
+    r.cityKey = MULTI_CITY[r.reg] ? s(r.city).toUpperCase() : "";
     var k = r.reg + "|" + site.street;
     r.skey = k;
     var list = streets[k] || (streets[k] = []);
@@ -1531,7 +1639,7 @@ function build(input, log) {
       /* Hampton Roads is seven cities that reuse street names: two records are the same street only in
          the same city or zip, or within 0.3 mi (CoStar comps there carry no city; sources disagree on
          Newport News vs Hampton for one address) */
-      if (r.reg === "hampton" && !(r.cityKey && r.cityKey === q.cityKey) && !sameZip && !(hasLL && dd <= 0.3) && !(exact && sameName) && !(exact && (unitsEq || sameOwner) && (!hasLL || dd <= 1))) continue;
+      if (MULTI_CITY[r.reg] && !(r.cityKey && r.cityKey === q.cityKey) && !sameZip && !(hasLL && dd <= 0.3) && !(exact && sameName) && !(exact && (unitsEq || sameOwner) && (!hasLL || dd <= 1))) continue;
       /* only owners named like a complex ("Woodberry Apartments", "Douglas Knoll Cooperative"),
          not an investor's string of separate rowhouses ("Norfolk Multifamily I LLC") */
       if (sameOwner && r.src === "R" && q.src === "R" && !/^\d/.test(sameOwner) && /\b(APARTMENTS?|APTS?|MANOR|TERRACE|GARDENS?|VILLAGE|COURTS?|TOWERS?|HOUSE|COMMONS|ESTATES|RESIDENCES|COOPERATIVE|CO OP|HOMES)\b/.test(sameOwner) &&
@@ -1550,12 +1658,14 @@ function build(input, log) {
     list.push(r.i);
     var tk9 = site.street.split(" ");
     if (tk9.length > 2 && /^(N|S|E|W|NE|NW|SE|SW)$/.test(tk9[tk9.length - 1])) tk9.pop();
-    if (tk9.length > 2 && /^(N|S|E|W)$/.test(tk9[0])) tk9.shift();
+    r.lead = tk9.length > 2 && /^(N|S|E|W)$/.test(tk9[0]) ? tk9[0] : "";
+    if (r.lead) tk9.shift();
     var kd = r.reg + "|" + tk9.join(" "), listD = streetsND[kd] || (streetsND[kd] = []);
     if (site.hi === site.lo) {
       for (var jd = 0; jd < listD.length; jd++) {
         var qd = recs[listD[jd]];
         if (qd.skey === k || qd.site.lo !== site.lo) continue;
+        if (r.lead && qd.lead && r.lead !== qd.lead) continue;          /* both name a side of town, and not the same one */
         if (r.lat && r.lng && qd.lat && qd.lng && inBox(r.reg, r.lat, r.lng) && inBox(qd.reg, qd.lat, qd.lng) && dist(r, qd) <= 0.15) P.union("r" + qd.i, "r" + r.i);
       }
       listD.push(r.i);
@@ -1620,12 +1730,13 @@ function build(input, log) {
       if (!exSure && d !== null && d > 400) return;
       var score = null;
       /* the exact house number beats a name (Washington Phase 3 at 1205 7th St, not Phase 2 next door) */
-      if (!g.onlyX && exHit && (d === null ? y.reg !== "hampton" || !!(y.zip && g.zips && g.zips[y.zip]) : d <= 250 || exSure)) score = 0;
+      if (!g.onlyX && exHit && (d === null ? !MULTI_CITY[y.reg] || !!(y.zip && g.zips && g.zips[y.zip]) : d <= 250 || exSure)) score = 0;
       if (score === null && !g.onlyX && yn.length >= 5) {
         var uy = y.units, ug = g.units, within = function (f) { return !uy || !ug || Math.abs(uy - ug) <= f * Math.max(uy, ug); };
         var eq = Object.keys(g.names).some(function (n) { return n === yn; });
         var cont = Object.keys(g.names).some(function (n) { return (n.length >= 6 && yn.indexOf(n) >= 0) || (yn.length >= 6 && n.indexOf(yn) >= 0); });
-        if ((eq && within(0.5)) || (cont && within(0.2) && (d === null || d <= 250))) score = 0.5;
+        var sameArea = d !== null || g.recs.some(function (q) { return (y.zip && q.zip === y.zip) || (s(y.city) && s(q.city).toUpperCase() === s(y.city).toUpperCase()); });
+        if (sameArea && ((eq && within(0.5)) || (cont && within(0.2) && (d === null || d <= 250)))) score = 0.5;
       }
       if (score === null && y.site && (d === null || d <= 250) && g.recs.some(function (q) { return q.site && q.skey === yKey && sitesOverlap(y.site, q.site); }))
         score = g.onlyX ? 1.5 : 1;
@@ -1729,6 +1840,80 @@ function build(input, log) {
       if (near) P.union(a.k, b.k);
     }
   });
+  /* ---- one complex, two addresses (v11, from the new-market join audit) ----
+     Montgomery, Prince George's and Northern Virginia have no tax parcels to tie records together, and
+     Trepp lists one complex under several property ids and addresses (Spring Parc at "1901 Treetop Ln"
+     and "17 Featherwood Ct"; Barrington four times), sometimes with no address at all; CoStar-only and
+     Yardi-only groups never met the duplicate pass above. Two groups in one of those markets are one
+     complex when
+       (name)  they carry the same complex name (property or Trepp loan name, phase numerals kept), units
+               within 15%, pins within 500 m (or, with no pin on one side, the same zip);
+       (units) units within 3% on 50+ units, pins within 100 m, complementary sources, and either a shared
+               owner name or one side named only by its address;
+       (loans) two Trepp records: units within 1% on 100+ units, pins within 150 m, the same zip.
+     Never two parcel sets, two Yardi rows or two HUD properties in one, also not through a chain.
+     CoStar's placeholder "Multi-Property Sale" is not a name. DC and Hampton Roads keep their parcel rules. */
+  (function () {
+    var SAME_CPLX = {montgomery: 1, princegeorges: 1, baltimore: 1, nova: 1};
+    var nm2 = function (n) { return s(n).toUpperCase().replace(/&/g, " AND ").replace(/\b(THE|APARTMENTS?|APARTMENT HOMES|APTS?|RESIDENCES?|AT|OF|ON)\b/g, " ").replace(/[^A-Z0-9]/g, ""); };
+    var S0 = {};
+    recs.forEach(function (r) {
+      if (r.src === "X" || r.src === "D" || !SAME_CPLX[r.reg]) return;
+      var k = P.find("r" + r.i), g = S0[k] || (S0[k] = {k: k, src: {}, u: {}, rSum: 0, names: {}, zips: {}, owners: {}, pts: []});
+      g.src[r.src] = (g.src[r.src] || 0) + 1;
+      var pooled = r.src === "T" && (r.d.loans || []).some(function (l) { return (l.np || 0) > 1; });
+      if (r.src === "R") g.rSum += r.units || 0;
+      else if (!pooled && r.units) g.u[r.src] = Math.max(g.u[r.src] || 0, r.units);
+      var ns = r.src === "T" ? [r.name].concat((r.d.loans || []).map(function (l) { return l.name; })) : [r.name];
+      ns.forEach(function (n) { if (n && !/^\d/.test(s(n)) && !/multi.?property|portfolio/i.test(s(n))) { var z = nm2(n); if (z.length >= 6) g.names[z] = 1; } });
+      if (r.zip) g.zips[r.zip] = 1;
+      if (r.owner && r.owner.name && nameKey(r.owner.name)) g.owners[nameKey(r.owner.name)] = 1;
+      if (r.lat && r.lng && inBox(r.reg, r.lat, r.lng)) g.pts.push(r);
+      g.reg = r.reg;
+    });
+    var U = function (g) { return g.u.P || g.u.Y || g.u.T || g.rSum || g.u.C || 0; };
+    var keys = Object.keys(S0), cell = {}, cs = 0.006;
+    keys.forEach(function (k) { var g = S0[k], c = g.pts[0]; (cell[c ? g.reg + "|" + Math.floor(c.lat / cs) + "|" + Math.floor(c.lng / cs) : g.reg + "|nz|" + Object.keys(g.zips)[0]] = cell[c ? g.reg + "|" + Math.floor(c.lat / cs) + "|" + Math.floor(c.lng / cs) : g.reg + "|nz|" + Object.keys(g.zips)[0]] || []).push(k); });
+    var cands = [];
+    keys.forEach(function (k) {
+      var g = S0[k], c = g.pts[0], near = [];
+      if (c) { var a = Math.floor(c.lat / cs), b = Math.floor(c.lng / cs); for (var da = -1; da <= 1; da++) for (var db = -1; db <= 1; db++) near = near.concat(cell[g.reg + "|" + (a + da) + "|" + (b + db)] || []); }
+      else Object.keys(g.zips).forEach(function (z) { keys.forEach(function (k2) { if (S0[k2].reg === g.reg && S0[k2].zips[z]) near.push(k2); }); });      /* address-less records: everything in their zip */
+      if (c) Object.keys(g.zips).forEach(function (z) { (cell[g.reg + "|nz|" + z] || []).forEach(function (k2) { near.push(k2); }); });
+      near.forEach(function (k2) {
+        if (k2 <= k) return;
+        var h = S0[k2];
+        if (h.reg !== g.reg || (g.src.R && h.src.R) || (g.src.Y && h.src.Y) || (g.src.P && h.src.P)) return;
+        var ug = U(g), uh = U(h), dd = null;
+        g.pts.forEach(function (r) { h.pts.forEach(function (q) { var x = dist(r, q) * 1609; if (dd === null || x < dd) dd = x; }); });
+        var sameZip = Object.keys(g.zips).some(function (z) { return h.zips[z]; });
+        if (dd === null && !sameZip) return;
+        var nameEq = Object.keys(g.names).some(function (n) { return h.names[n]; });
+        var ownEq = Object.keys(g.owners).some(function (n) { return h.owners[n]; });
+        var ur = ug && uh ? Math.abs(ug - uh) / Math.max(ug, uh) : null;
+        var costarOnly = function (x) { return x.src.C && !x.src.R && !x.src.Y && !x.src.T && !x.src.P; };
+        var A = nameEq && (ur === null || ur <= 0.15) && (dd === null ? sameZip : dd <= 500);
+        var Bq = !(g.src.T && h.src.T) && !(costarOnly(g) && costarOnly(h)) && ur !== null && ur <= 0.03 && Math.min(ug, uh) >= 50 && dd !== null && dd <= 100 &&
+                 (ownEq || !Object.keys(g.names).length || !Object.keys(h.names).length);
+        var Cq = g.src.T && h.src.T && ur !== null && ur <= 0.01 && Math.min(ug, uh) >= 100 && dd !== null && dd <= 150 && sameZip;
+        if (A || Bq || Cq) cands.push({a: k, b: k2, w: A ? 0 : 1, d: dd === null ? 999 : dd});
+      });
+    });
+    cands.sort(function (x, y) { return x.w - y.w || x.d - y.d || (x.a < y.a ? -1 : 1); });
+    var M = {}, nMerged = 0;      /* root -> merged summary, so a chain never puts two Yardi / HUD / parcel sets together */
+    cands.forEach(function (c) {
+      var ra = P.find(c.a), rb = P.find(c.b);
+      if (ra === rb) return;
+      var ga = M[ra] || S0[c.a], gb = M[rb] || S0[c.b];
+      if ((ga.src.R && gb.src.R) || (ga.src.Y && gb.src.Y) || (ga.src.P && gb.src.P)) return;
+      P.union(ra, rb);
+      var m = {src: {}};
+      [ga, gb].forEach(function (g) { Object.keys(g.src).forEach(function (x) { m.src[x] = 1; }); });
+      M[P.find(ra)] = m; nMerged++;
+    });
+    log("same-complex merges: " + nMerged);
+  })();
+
   /* TOPA rows with no matched record and no units info are noise for an owner view: drop them later */
   var groups = {};
   recs.forEach(function (r) { var k = P.find("r" + r.i); (groups[k] = groups[k] || []).push(r); });
@@ -1777,10 +1962,27 @@ function build(input, log) {
   });
   function ownOffice(nk, bldg) { var pm = pubMail[nk]; return pm && pm.a[bldg] * 2 >= pm.n; }
   /* an owner of record that two different Yardi parents claim is ambiguous: no Yardi hub for it */
-  var yParents = {};
+  /* the owner of record under a Yardi parent: the current owner, or, when Yardi itself is current (no
+     county record: Montgomery, Prince George's, Northern Virginia), the best non-Yardi entity on it */
+  function recOf(p, y) {
+    if (p.cur !== y) return p.cur;
+    var r = null, b = -1;
+    p.claims.forEach(function (c) {
+      if (c.parent || !c.k || c.k === y.k || PUBLIC_RE.test(c.k) || GROUND_RE.test(c.k) || INVESTOR_RE.test(c.k)) return;      /* a land owner, lender or agency is not the sponsor's entity */
+      var rk = SRC_RANK[c.srcCode] || 0; if (rk > b) { b = rk; r = c; }
+    });
+    return r;
+  }
+  var yParents = {}, yParentKey = {}, yWeb = {};
+  /* a name Yardi lists as a parent owner is a sponsor in its own right: a loan or deed record in that
+     name joins an email-domain group only through the parent's own website domain (Trepp shows a
+     Montgomery Housing Partnership address on a Ronald L. Lenkin loan; that must not make Lenkin the
+     name of MHP's portfolio) */
+  props.forEach(function (p) { p.claims.forEach(function (c) { if (c.parent && c.k) { yParentKey[c.k] = 1; if (c.web) (yWeb[c.k] = yWeb[c.k] || {})[c.web] = 1; } }); });
   props.forEach(function (p) {
     var y = p.claims.filter(function (c) { return c.parent && !c.stale; })[0];
-    if (y && p.cur && p.cur !== y && p.cur.k) (yParents[p.cur.k] = yParents[p.cur.k] || {})[y.k] = 1;
+    var rec = y && recOf(p, y);
+    if (y && rec && rec !== y && rec.k) (yParents[rec.k] = yParents[rec.k] || {})[y.k] = 1;
   });
   /* an entity whose mail Yardi shows going to its manager's office on one property is managed
      there everywhere (Mar Cal LLC: Cafritz's Hill House and 10829 Georgia Ave, both mailed to Borger) */
@@ -1807,7 +2009,7 @@ function build(input, log) {
       var tk = nameKey(c.trueCo);
       /* CoStar's true buyer is the parent - except a public body, which is a
          JV partner on half the affordable deals in town, not the parent */
-      if (tk && tk !== nk && (!PUBLIC_RE.test(tk) || PUBLIC_RE.test(nk))) { link("n:" + nk, "n:" + tk, "costar", c.trueCo); trueCoTarget[tk] = 1; trueCoTarget[nk] = 1; }
+      if (tk && tk !== nk && !NOT_BUYER_RE.test(tk) && (!PUBLIC_RE.test(tk) || PUBLIC_RE.test(nk))) { link("n:" + nk, "n:" + tk, "costar", c.trueCo); trueCoTarget[tk] = 1; trueCoTarget[nk] = 1; }
       /* CoStar files a portfolio sale's recorded buyer under one of its properties (Kushner's "Richmond
          Hanover LLC" on Chesapeake Bay, deeded to Richmond Chesapeake LLC): when the county deed is that
          same sale (same price, recorded within -30/+120 days) or Trepp's last sale is that same day, the
@@ -1823,7 +2025,7 @@ function build(input, log) {
           !(isPerson(c.name) && ((p.T[0].loans || []).map(function (l) { return l.od || ""; }).sort().pop() || "9") < addDays(cosC.start, -365)));
         /* not the seller's name left on the loan, and not a brokerage or law firm CoStar put in the buyer field */
         var sellerK = nameKey(p.C[0] && p.C[0].seller);
-        if (sameSale && tk2 && tk2 !== nk && nk !== sellerK && !/\b(RE MAX|REMAX|KELLER WILLIAMS|CENTURY 21|COLDWELL BANKER|LONG AND FOSTER|BERKSHIRE HATHAWAY|SOTHEBY|EXP REALTY|HOWARD HANNA|ROSE AND WOMBLE|LAWYERS?|ATTORNEYS?|LAW FIRM|LAW OFFICES?|LAW GROUP|HIRSCHLER|WILLIAMS MULLEN|KAUFMAN AND CANOLES)\b/.test(tk2) &&
+        if (sameSale && tk2 && tk2 !== nk && nk !== sellerK && !NOT_BUYER_RE.test(tk2) &&
             !PUBLIC_RE.test(tk2) && !PUBLIC_RE.test(nk) && !GROUND_RE.test(nk) && !INVESTOR_RE.test(nk)) {
           link("n:" + nk, "n:" + tk2, "costar", cosC.trueCo + " (same sale)"); trueCoTarget[tk2] = 1;
         }
@@ -1838,17 +2040,17 @@ function build(input, log) {
         /* (d) a tax bill or borrower address at the Yardi-listed manager's office says who manages */
         if (mk && ((ycl && ycl.mgrBldg && ycl.mgrBldg === mk.bldg) || (mgrOffice[nk] && mgrOffice[nk][mk.bldg]))) mk = null;
         if (mk && ycl && !ycl.stale && ycl.mgrOther && !c.parent) mk = null;
-        var mr = mk && mk.bldg + "@" + (p.r === "hampton" ? "hr" : "dmv");   /* one metro: DC + Montgomery + Prince George's */
+        var mr = mk && mk.bldg + "@" + (METRO[p.r] || "dmv");   /* one metro: DC + Montgomery + Prince George's */
         if (mk && (isPub ? ownOffice(nk, mk.bldg) : !noHub)) { keyAdd("mb:" + mr, nk); if (mk.suite) keyAdd("ms:" + mr + "#" + mk.suite, nk); }
         var dom = emailDomain(c.email);
-        if (dom && !noHub && !INVESTOR_DOM.test(dom)) keyAdd("dom:" + dom, nk);
+        if (dom && !noHub && !INVESTOR_DOM.test(dom) && !(yParentKey[nk] && !c.parent && !(yWeb[nk] && yWeb[nk][dom]))) keyAdd("dom:" + dom, nk);
         if (c === p.cur && !noHub) facIds(p).forEach(function (id) { keyAdd("fac:" + id, nk); });
         if (c.web && !noHub && !FREE_MAIL.test(c.web) && !INVESTOR_DOM.test(c.web)) keyAdd("dom:" + c.web, nk);
         /* Yardi names the parent: the parent itself, and the property's owner of record unless
            Yardi's owner looks stale or the owner of record is claimed by two parents */
         if (!noHub && ycl && ycl.k && !ycl.stale) {
           if (c === ycl) keyAdd("yo:" + ycl.k, nk);
-          else if (c === p.cur && Object.keys(yParents[nk] || {}).length <= 1) keyAdd("yo:" + ycl.k, nk);
+          else if (c === recOf(p, ycl) && Object.keys(yParents[nk] || {}).length <= 1) keyAdd("yo:" + ycl.k, nk);
         }
       }
     });
@@ -1905,12 +2107,26 @@ function build(input, log) {
   var size = {}, pub = {};                     /* root -> number of names / holds a public owner */
   Object.keys(O.p).forEach(function (x) { var r = O.find(x); size[r] = (size[r] || 0) + 1; if (PUBLIC_RE.test(x.slice(2))) pub[r] = 1; });
   function members(root) { var out = []; Object.keys(O.p).forEach(function (x) { if (O.find(x) === root) out.push(x.slice(2)); }); return out; }
+  var rootFlag = {};
+  weakKeys.concat(strongKeys).forEach(function (k0) {
+    k0.names.forEach(function (n) {
+      var pub = PUBLIC_RE.test(n), yp = !pub && !!yParentKey[n];
+      if (!pub && !yp) return;
+      var f = rootFlag[O.find("n:" + n)] || (rootFlag[O.find("n:" + n)] = {});
+      if (pub) f.pub = 1; if (yp) f.yp = 1;
+    });
+  });
   function join(a, b, k, nameA, nameB) {
     var ra = O.find(a), rb = O.find(b);
     if (ra === rb) return;
+    var fa = rootFlag[ra] || {}, fb = rootFlag[rb] || {};
+    /* only an established public owner (3+ names): a transit agency named as ground lessor on one loan,
+       or a truncated "Housing Authority Of" beside a non-profit, still follows the sponsor */
+    if ((fa.pub && (size[ra] || 1) >= 3 && fb.yp && !fb.pub) || (fb.pub && (size[rb] || 1) >= 3 && fa.yp && !fa.pub)) return;
     var sz = (size[ra] || 1) + (size[rb] || 1);
     link(nameA, nameB, k.kind, k.label);
     size[O.find(a)] = sz;
+    if (fa.pub || fa.yp || fb.pub || fb.yp) rootFlag[O.find(a)] = {pub: fa.pub || fb.pub, yp: fa.yp || fb.yp};
   }
   /* Yardi parent hubs run last, after the office / domain / company evidence has formed the groups */
   weakKeys.sort(function (a, b) { return (a.kind === "yo") - (b.kind === "yo") || b.names.length - a.names.length; });
@@ -2277,7 +2493,9 @@ function mergeProp(rs, today) {
   /* units: trust HUD and Trepp first, then Reonomy, then the newest sale */
   var uOrder = ["P", "Y", "T", "R", "C", "D", "X"];
   p.u = null;
-  for (var ui = 0; ui < uOrder.length && !p.u; ui++) rs.forEach(function (r) { if (r.src === uOrder[ui] && r.units && (!p.u || r.units > p.u)) p.u = r.units; });
+  var bigU = 0;
+  rs.forEach(function (r) { if ((r.src === "Y" || r.src === "T") && r.units && !(r.src === "T" && (r.d.loans || []).some(function (l) { return (l.np || 0) > 1; }))) bigU = Math.max(bigU, r.units); });
+  for (var ui = 0; ui < uOrder.length && !p.u; ui++) rs.forEach(function (r) { if (r.src === uOrder[ui] && r.units && !(r.src === "P" && r.units < 0.5 * bigU) && (!p.u || r.units > p.u)) p.u = r.units; });
   if (rs.filter(function (r) { return r.src === "R"; }).length > 1) {      /* several parcels: add them up if no better count */
     var sumR = rs.filter(function (r) { return r.src === "R"; }).reduce(function (t, r) { return t + (r.units || 0); }, 0);
     if (!rs.some(function (r) { return (r.src === "P" || r.src === "T") && r.units; }) && sumR > (p.u || 0)) p.u = sumR;
@@ -2290,6 +2508,15 @@ function mergeProp(rs, today) {
     p[r.src].push(d);
     if (r.contacts) p._contacts = p._contacts.concat(r.contacts);
     if (r.contactCo) p._contactCos.push(title(r.contactCo));
+  });
+  var seenLoan = {};
+  p.T.forEach(function (t0) {
+    t0.loans = (t0.loans || []).filter(function (l) {
+      var lk = l.od && l.mat && l.obal ? l.od + "|" + l.mat + "|" + l.obal : "";
+      if (lk && seenLoan[lk]) return false;
+      if (lk) seenLoan[lk] = 1;
+      return true;
+    });
   });
   p.C.sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
   p.X.sort(function (a, b) { return (b.date || "").localeCompare(a.date || ""); });
@@ -2465,9 +2692,9 @@ var S = {
   cWin: 12, cTypes: [], cQ: "", cPast: false,
   pRegion: "", pQ: "", pSrc: [], pNoOwner: false, pPage: 0, pSort: {k: "u", d: -1}
 };
-var REG_NAMES = {hampton: "Hampton Roads", dc: "DC", montgomery: "Montgomery", princegeorges: "Prince George's"};
-var REG_SHORT = {hampton: "Hampton Rds", dc: "DC", montgomery: "MoCo", princegeorges: "PG"};
-var SRC_NAMES = {R: "Reonomy", T: "Trepp", C: "CoStar", Y: "Yardi Matrix", P: "PBS8 (HUD)", D: "DC Recorder", X: "TOPA (DHCD)"};
+var REG_NAMES = {hampton: "Hampton Roads", dc: "DC", montgomery: "Montgomery", princegeorges: "Prince George's", baltimore: "Baltimore", nova: "Northern Virginia"};
+var REG_SHORT = {hampton: "Hampton Rds", dc: "DC", montgomery: "MoCo", princegeorges: "PG", baltimore: "Balt", nova: "NoVA"};
+var SRC_NAMES = {R: "Reonomy", T: "Trepp", C: "CoStar", Y: "Yardi Matrix", P: "PBS8 (HUD)", D: "Land records", X: "TOPA (DHCD)"};
 var KINDS = ["Private", "Non-profit", "Public", "Co-op", "Individual"];
 var STATUSES = [["new", "New lead", "#1a73e8"], ["researching", "Researching", "#9334e6"], ["contacted", "Contacted", "#f9ab00"], ["dialogue", "In dialogue", "#fa7b17"],
   ["pitching", "Pitching", "#d93025"], ["client", "Client", "#188038"], ["pass", "Pass", "#80868b"], ["dnc", "Do not call", "#202124"]];
@@ -2477,7 +2704,14 @@ var CAT = {
   redev: {l: "Redevelopment", c: "#e8710a"}, tenant: {l: "Tenants", c: "#007b83"}, hold: {l: "Long hold", c: "#80868b"}
 };
 var ROD_RESOLVED = {paid_off: "loan later paid off", cancelled: "foreclosure cancelled", not_foreclosure: "not a foreclosure"};
-var ROD_STATUS = {active: "Active foreclosure", sold: "Sold at foreclosure", deed_in_lieu: "Deed in lieu of foreclosure", paid_off: "Loan paid off", cancelled: "Foreclosure cancelled", not_foreclosure: "Not a foreclosure"};
+var ROD_STATUS = {active: "Active foreclosure", sold: "Sold at foreclosure", deed_in_lieu: "Deed in lieu of foreclosure", assigned: "Loan assigned, no foreclosure filed", paid_off: "Loan paid off", cancelled: "Foreclosure cancelled", not_foreclosure: "Not a foreclosure"};
+/* LoanID's filing weights (100 / 90 / 70 / 60) on this page's scale, where an active pre-foreclosure is 25 */
+var ROD_BASE = {APPT: 25, FOR: 25, FORE: 25, TSTD: 25, CASE: 25, FORA: 22, FORM: 18, ASST: 18, LISP: 15};
+var ROD_NAMES = {APPT: "Substitute trustee appointed", ASST: "Loan assigned", CASE: "Foreclosure case filed", LISP: "Lis pendens filed", TSTD: "Sold at foreclosure (trustee's deed)", NOTF: "Foreclosure cancelled (notice)"};
+function rodLabel(f) {
+  if (f.st === "deed_in_lieu" && f.code !== "ASST") return "Deed in lieu of foreclosure";
+  return ROD_NAMES[f.code || "APPT"] || f.type || "Foreclosure filing";
+}
 var SIGNAL_FILTERS = [
   {k: "mat", l: "Loan maturing", cat: "debt", test: function (s) { return s.k === "mat" || s.k === "rmat"; }},
   {k: "open", l: "Prepay opening", cat: "debt", test: function (s) { return s.k === "open"; }},
@@ -2486,7 +2720,7 @@ var SIGNAL_FILTERS = [
   {k: "topa", l: "Offer of sale", cat: "topa", test: function (s) { return s.k === "ofs"; }},
   {k: "distress", l: "Distress", cat: "distress", test: function (s) { return s.cat === "distress"; }},
   {k: "redev", l: "Redevelopment", cat: "redev", test: function (s) { return s.cat === "redev"; }},
-  {k: "rod", l: "Sub. trustee", cat: "distress", test: function (s) { return s.k === "rod"; }},
+  {k: "rod", l: "Land records", cat: "distress", test: function (s) { return s.k === "rod"; }},
   {k: "hold", l: "Long hold 10y+", cat: "hold", test: function (s) { return s.k === "hold"; }}
 ];
 
@@ -2506,42 +2740,66 @@ function propSignals(p, horizon) {
   var out = [], H = horizon || 24;
   function add(o) { o.p = p; out.push(o); }
   var treppMats = [], running = false;        /* a current loan: any future maturity, or up to 12 months past it */
+  /* LoanID v64: a property scores on its LARGEST live loan. A loan that was refinanced (a later loan took
+     it out) or released at a sale is history; a smaller live loan still shows its maturity, lightly; a
+     small public loan (under $5k a unit) is not a refinance trigger. Distress flags count on any live loan. */
+  var liveLoans = [];
+  (p.T || []).forEach(function (t) { (t.loans || []).forEach(function (l) { if (l.bal !== 0 && !l.sup && !l.rel) liveLoans.push(l); }); });
+  var mainLoan = liveLoans.filter(function (l) { return !isFac(l) && !l.pub; }).sort(function (a, b) { return (b.bal || 0) - (a.bal || 0); })[0] || null;
   (p.T || []).forEach(function (t) {
     (t.loans || []).forEach(function (l) {
-      if (l.bal === 0) return;
+      if (l.bal === 0 || l.sup || l.rel) return;
+      var minor = !isFac(l) && mainLoan && l !== mainLoan;
       var desc = [fmtM(l.bal) || (l.obal ? fmtM(l.obal) + " orig." : ""), l.src || l.deal, l.orig ? "from " + l.orig : "", l.rate ? l.rate + "%" : ""].filter(Boolean).join(" · ");
-      if (l.mat) {
+      if (l.mat && l.pub) { if (monthsFrom(l.mat) >= -12) running = running || !mainLoan; }
+      else if (l.mat) {
         var m = monthsFrom(l.mat);
         if (m >= -12) running = true;
         /* past maturity: Trepp says so, or it matured in the last 12 months. Older than that with no
            word from the servicer is "unknown, likely refinanced" (LoanID v48) */
-        if (m < 0 && ((l.past || 0) > 0 || (m >= -12 && l.bal > 0))) add({k: "pastmat", cat: "distress", l: "Loan past maturity", d: l.mat, pts: 25, x: desc});
-        else if (m < -12 && m > -36 && l.bal > 0) add({k: "oldmat", cat: "debt", l: "Loan matured " + Math.round(-m) + " months ago", d: l.mat, pts: 8, x: "Likely refinanced since - no newer loan on record · " + desc});
+        if (m < 0 && ((l.past || 0) > 0 || (m >= -12 && (l.bal > 0 || l === mainLoan)))) add({k: "pastmat", cat: "distress", l: minor ? "Smaller loan past maturity" : "Loan past maturity", d: l.mat, pts: minor ? 6 : 25, x: desc});
+        else if (m < -12 && m > -36 && (l.bal > 0 || l === mainLoan)) add({k: "oldmat", cat: "debt", l: "Loan matured " + Math.round(-m) + " months ago", d: l.mat, pts: 8, x: "Likely refinanced since - no newer loan on record · " + desc});
         else if (m >= 0 && m <= H) {
           treppMats.push(l.mat);
           if (isFac(l)) add({k: "mat", cat: "debt", l: "Credit facility tranche matures", d: l.mat, pts: m <= 12 ? 12 : m <= 24 ? 8 : 4, fac: l.sec || "?", bal: l.bal || 0, np: l.np, src: facLabel(l), orig: l.orig, rate: l.rate,
             x: fmtM(l.bal) + " share of a " + l.np + "-property " + facLabel(l) + (l.orig ? " (" + l.orig + ")" : "") + (l.rate ? " · " + l.rate + "%" : "") + " · usually rolled inside the facility"});
+          else if (minor) add({k: "mat", cat: "debt", l: "Smaller loan matures", d: l.mat, pts: 4, x: desc + " · the property's main loan is " + (fmtM(mainLoan.bal) || "larger") + (mainLoan.mat ? ", maturing " + fmtMon(mainLoan.mat) : "")});
           else add({k: "mat", cat: "debt", l: "Loan matures", d: l.mat, pts: m <= 12 ? 30 : m <= 24 ? 20 : 10, x: desc});
         }
       }
-      if (l.open) { var mo = monthsFrom(l.open); if (mo >= 0 && mo <= Math.min(H, 18) && (!l.mat || l.open < l.mat)) add({k: "open", cat: "debt", l: "Prepayment window opens", d: l.open, pts: 10, x: (l.pre ? l.pre + " ends · " : "") + desc}); }
+      if (l.open && !minor && !l.pub) { var mo = monthsFrom(l.open); if (mo >= 0 && mo <= Math.min(H, 18) && (!l.mat || l.open < l.mat)) add({k: "open", cat: "debt", l: "Prepayment window opens", d: l.open, pts: 10, x: (l.pre ? l.pre + " ends · " : "") + desc}); }
       if (l.ss) add({k: "ss", cat: "distress", l: "In special servicing", d: "", pts: 25, x: (l.ssr ? l.ssr + " · " : "") + desc});
       else if (l.wl) add({k: "wl", cat: "distress", l: "On servicer watchlist", d: "", pts: 12, x: desc});
-      if (l.dq && !/^(current|performing|$)/i.test(l.dq) && !/not delinquent|^0$/i.test(l.dq)) add({k: "dq", cat: "distress", l: "Delinquent: " + l.dq, d: "", pts: 25, x: desc});
+      /* LoanID's dqLevel: 30/60/90+ days, foreclosure, REO and a non-performing matured balloon are
+         delinquent; "< 1 Month" is a late payment; Current, Grace / not yet due and a performing matured
+         balloon are paying */
+      var dql = /^(30 days|60 days|90\+ days|foreclosure|reo|nonperf mat balloon)$/i.test(String(l.dq || "").trim()) ? 2 : /^< ?1 month$/i.test(String(l.dq || "").trim()) ? 1 : 0;
+      if (dql === 2) add({k: "dq", cat: "distress", l: "Delinquent: " + l.dq, d: "", pts: 25, x: desc});
+      else if (dql === 1) add({k: "dq", cat: "distress", l: "Payment under 30 days late", d: "", pts: 11, x: desc});
+      if (l.tdq > 0 && dql !== 2) add({k: "dq", cat: "distress", l: "Delinquent " + l.tdq + "x in the last 12 months", d: "", pts: Math.min(19, 12 + Math.round(l.tdq * 2.5)), x: desc});
+      if (!minor && l.ltv > 90) add({k: "ltv", cat: "distress", l: "LTV " + l.ltv.toFixed(0) + "%", d: "", pts: 15, x: "Critically overleveraged · " + desc});
+      else if (!minor && l.ltv > 80) add({k: "ltv", cat: "distress", l: "LTV " + l.ltv.toFixed(0) + "%", d: "", pts: 9, x: "Overleveraged · " + desc});
+      if (minor) return;                                   /* a smaller loan adds only its flags above (LoanID) */
       if (l.dscr && l.dscr > 0 && l.dscr < 1.0) add({k: "dscr", cat: "distress", l: "DSCR " + l.dscr.toFixed(2) + "x", d: "", pts: 15, x: desc});
-      else if (l.dscr && l.dscr > 0 && l.dscr < 1.15) add({k: "dscr", cat: "distress", l: "Thin DSCR " + l.dscr.toFixed(2) + "x", d: "", pts: 6, x: desc});
+      else if (l.dscr && l.dscr > 0 && l.dscr < 1.25) add({k: "dscr", cat: "distress", l: "Thin DSCR " + l.dscr.toFixed(2) + "x", d: "", pts: l.dscr < 1.15 ? 8 : 6, x: desc});
     });
   });
   (p.R || []).forEach(function (r) {
+    var senior = seniorMort(r);
     (r.mort || []).forEach(function (mt) {
       if (!mt.mat) return;
       var m = monthsFrom(mt.mat);
-      if (m >= -12) running = true;
+      if (m >= -12 && mt === senior) running = true;
+      /* LoanID: the county record speaks only when Trepp has no dated loan, and only through the
+         probable senior mortgage (the newer one, unless it is a small or public second behind a live first) */
+      if (mt !== senior || (mainLoan && mainLoan.mat)) return;
       if (m < 0 || m > H) return;
       if (treppMats.some(function (d) { return Math.abs(monthsFrom(d) - m) < 3; })) return;   /* same loan as Trepp's */
       add({k: "rmat", cat: "debt", l: "Mortgage matures (county record)", d: mt.mat, pts: m <= 12 ? 24 : m <= 24 ? 16 : 8, x: [fmtM(mt.amt), mt.lender ? "from " + mt.lender : "", mt.rec ? "recorded " + fmtDate(mt.rec) : ""].filter(Boolean).join(" · ")});
     });
-    if (r.pfc && r.pfc.d) {
+    var pfcHist = r.pfc && r.pfc.d && !r.pfc.active && !(r.pfc.auction && monthsFrom(r.pfc.auction) >= 0) && !(r.pfc.amt > 0) &&
+      (/release/i.test(r.pfc.doc || "") || [r.sale, r.sale2].concat((r.mort || []).map(function (x) { return x.rec; })).some(function (d) { return d && d > r.pfc.d; }));
+    if (r.pfc && r.pfc.d && !pfcHist) {
       var pm = monthsFrom(r.pfc.d);
       if (pm > -36) {
         var auc = r.pfc.auction && monthsFrom(r.pfc.auction) >= 0;
@@ -2573,18 +2831,28 @@ function propSignals(p, horizon) {
     else if (/arrears/i.test(st)) add({k: "ystat", cat: "distress", l: "CMBS loan in arrears (Yardi)", d: "", pts: 22, x: st});
     else if (/watch ?list/i.test(st)) add({k: "ystat", cat: "distress", l: "On watch list (Yardi)", d: "", pts: 12, x: st});
   });
-  /* DC Recorder of Deeds: a substitute trustee is appointed to run a foreclosure sale. Scores like an
-     active pre-foreclosure and fades with age; the Distress filter keeps it for 3 years (LoanID v54). */
-  /* LoanID v58-60: the land records say what became of it. Paid off, cancelled and "not a foreclosure"
-     (a payoff or refinance that swaps the trustee) are shown but not scored; a sale date still ahead
-     scores like a scheduled auction. */
-  var rodLive = (p.D || []).filter(function (f) { return !ROD_RESOLVED[f.st]; }), rod = rodLive[0];
+  /* Land records (DC Recorder of Deeds, Montgomery County land records and Circuit Court; LoanID v54-v70).
+     Each filing type has a weight on LoanID's scale (substitute trustee, foreclosure notice, trustee's
+     deed and court case 100; sale advertisement 90; loan assignment and modification 70; lis pendens 60),
+     fades with age like every filing, and counts half when a later notice cancelled the foreclosure.
+     The land records also say what became of the lot: paid off, cancelled and "not a foreclosure" are
+     shown but not scored. A sale date still ahead scores like a scheduled auction. The property carries
+     one signal: its strongest live filing. */
+  var rodAll = p.D || [], rodLive = rodAll.filter(function (f) { return !ROD_RESOLVED[f.st] && f.code !== "NOTF"; });
+  var rodCancel = rodAll.filter(function (f) { return f.code === "NOTF"; }).map(function (f) { return f.date || ""; }).sort().pop() || "";
   var rodSale = rodLive.map(function (f) { return f.sale; }).filter(function (d) { return d && d >= TODAY_ISO; }).sort()[0];
-  var rodX = rod ? [rod.lenders && rod.lenders.length ? "Lender " + rod.lenders.join(", ") : "", rod.trustees && rod.trustees.length ? "Trustee " + rod.trustees.join(", ") : "",
-             rodLive.length > 1 ? rodLive.length + " filings" : ""].filter(Boolean).join(" · ") : "";
-  if (rodSale) add({k: "rod", cat: "distress", l: "Foreclosure sale scheduled", d: rodSale, pts: 30, x: rodX});
-  else if (rod && rod.date && monthsFrom(rod.date) > -36)
-    add({k: "rod", cat: "distress", l: rod.st === "sold" ? "Sold at foreclosure" : rod.st === "deed_in_lieu" ? "Deed in lieu of foreclosure" : "Substitute trustee appointed", d: rod.date, pts: Math.round(25 * filingWeight(rod.date)), x: rodX});
+  var rodBest = null;
+  rodLive.forEach(function (f) {
+    if (!f.date || monthsFrom(f.date) <= -36) return;
+    var pts = (ROD_BASE[f.code || "APPT"] || 20) * filingWeight(f.date) * (rodCancel && f.date < rodCancel ? 0.5 : 1);
+    if (!rodBest || pts > rodBest.pts || (pts === rodBest.pts && f.date > rodBest.f.date)) rodBest = {f: f, pts: pts};
+  });
+  var rodX = function (f) {
+    return [f.from && f.from.length ? "From " + f.from.join(", ") : "", f.to && f.to.length ? "To " + f.to.join(", ") : "", f.lenders && f.lenders.length ? "Lender " + f.lenders.join(", ") : "",
+      f.trustees && f.trustees.length ? "Trustee " + f.trustees.join(", ") : "", f.court ? f.court : "", rodLive.length > 1 ? rodLive.length + " filings" : "", f.src || ""].filter(Boolean).join(" · ");
+  };
+  if (rodSale) add({k: "rod", cat: "distress", l: "Foreclosure sale scheduled", d: rodSale, pts: 30, x: rodX(rodBest ? rodBest.f : rodLive[0])});
+  else if (rodBest && rodBest.pts > 0) add({k: "rod", cat: "distress", l: rodLabel(rodBest.f) + (rodCancel && rodBest.f.date < rodCancel ? " (later cancelled)" : ""), d: rodBest.f.date, pts: Math.round(rodBest.pts), x: rodX(rodBest.f)});
   /* hold period scores only when no loan is running (LoanID v48: the loan's maturity is the clock then) */
   var since = p.own && p.own.d;
   if (since) {
@@ -2604,6 +2872,16 @@ function propSignals(p, horizon) {
     else if (/^(torg|tassoc|loi|complaint|pdr|tea|te5)$/.test(x.slug) && age <= 18 && !seenTen) { seenTen = true; add({k: "ten", cat: "tenant", l: x.kind, d: x.date, pts: 5, x: x.org || x.notes || ""}); }
     else if (x.slug === "not" && age <= 12) add({k: "not", cat: "topa", l: "Notice of Transfer filed", d: x.date, pts: 0, x: "The owner may have just changed"});
   });
+  /* one loan fact, one signal: tranches of a facility repeat the facility's DSCR, LTV, servicing flags and
+     prepayment date, and two loans can share a flag. Keep the strongest of each (same date for a prepay window). */
+  var keep1 = {};
+  out = out.filter(function (s) {
+    if (!/^(dscr|ltv|ss|wl|dq|open)$/.test(s.k)) return true;
+    var kk = s.k === "open" ? "open|" + s.d : s.k === "dq" ? "dq|" + s.l : s.k;
+    if (keep1[kk] && keep1[kk].pts >= s.pts) return false;
+    if (keep1[kk]) keep1[kk]._drop = true;
+    keep1[kk] = s; return true;
+  }).filter(function (s) { return !s._drop; });
   p._sig = out; p._sigH = horizon;
   return out;
 }
@@ -2613,7 +2891,23 @@ function facLabel(l) { return (l.src || "Agency") + " credit facility"; }
 function sizeFactor(u) { return Math.max(0.6, Math.min(2, Math.sqrt(Math.max(u || 0, 5) / 40))); }
 function propScore(p, horizon) {
   var sig = propSignals(p, horizon);
+  if (sig.some(function (s) { return s.k === "rod" && s.l === "Foreclosure sale scheduled"; })) return 60 * sizeFactor(p.u);
   return Math.min(60, sig.reduce(function (t, s) { return t + s.pts; }, 0)) * sizeFactor(p.u);
+}
+/* LoanID's recMorts: of a parcel's two recorded mortgages, the newer is the senior loan unless it is a
+   small (under half) or public-lender second sitting behind an earlier loan that is still live with no
+   sale in between */
+var SUBSIDY_LENDER = /district\s*(of|\/)\s*columbia|\bdept\b|department\s*(of|\/)|mayor\s*(&|and)\s*c(i)?ty\s*council|community\s*dev\s*adm|affordable\s*h(ou)?s(i)?ng\s*tr|\bdhcd\b|amazon|housing\s*production|redevelop|\bcity\s*of\b|\bcounty\s*of\b|^commonwealth\b|\bstate\s*of\b|cmnty\s*dev\s*(admin|corp)|community\s*development\s*(admin|corp)|h(ou)?s(i)?ng\s*authori/i;
+var HFA_LENDER = /h(ou)?s(i)?ng\s*fin|housing\s*finance|\bvhda\b|virginia\s*housing|\bhfa\b/i;
+function seniorMort(r) {
+  var m = (r.mort || []).filter(function (x) { return x.lender || x.amt || x.rec || x.mat; }).slice(0, 2);
+  if (m.length === 2 && m[0].rec && m[1].rec && m[1].rec > m[0].rec) m.reverse();        /* newest first */
+  var l = m[0], e = m[1];
+  if (!l || !e) return l || null;
+  var live = !e.mat || monthsFrom(e.mat) >= -12;
+  if (e.rec && l.rec && [r.sale, r.sale2].some(function (sd) { return sd && sd > e.rec && sd <= l.rec; })) live = false;      /* a sale between them paid the earlier one off */
+  var small = !!(l.amt && e.amt && l.amt < 0.5 * e.amt), subsidy = SUBSIDY_LENDER.test(l.lender || "") && !HFA_LENDER.test(l.lender || "") && !(l.amt && e.amt && e.amt < 0.1 * l.amt);
+  return live && (small || subsidy) ? e : l;
 }
 function gsTouch(p) {
   if (p._gs !== undefined) return p._gs;
@@ -2752,7 +3046,7 @@ function shortLabel(s) {
   var w = s.d && s.d >= TODAY_ISO ? " " + fmtMon(s.d).replace(/ (\d{2})(\d{2})$/, " '$2") : "";
   if (s.k === "mat" && /tranche/.test(s.l)) return "Facility tranche" + (s.d && s.d >= TODAY_ISO ? " " + fmtMon(s.d).replace(/ (\d{2})(\d{2})$/, " '$2") : "");
   return ({mat: "Maturity", rmat: "Maturity", open: "Prepay opens", hap: "HAP exp.", mtm: "Below-mkt HAP", ofs: "Offer of sale", pastmat: "Past maturity", ss: "Special servicing",
-    wl: "Watchlist", ystat: "Yardi distress", dq: "Delinquent", dscr: "Low DSCR", pfc: "Pre-foreclosure", rod: "Sub. trustee", oldmat: "Matured", reac: "Low REAC", hold: s.l, nof: "Foreclosure notice", redev: "Redevelopment", ten: "Tenants", not: "Transfer"}[s.k] || s.l) + (s.k === "hold" ? "" : w);
+    wl: "Watchlist", ystat: "Yardi distress", dq: "Delinquent", dscr: "Low DSCR", ltv: "High LTV", pfc: "Pre-foreclosure", rod: /assigned/i.test(s.l) ? "Loan assigned" : /sale scheduled/i.test(s.l) ? "Foreclosure sale" : /trustee appointed/i.test(s.l) ? "Sub. trustee" : /case/i.test(s.l) ? "Foreclosure case" : /lis pendens/i.test(s.l) ? "Lis pendens" : "Foreclosure filing", oldmat: "Matured", reac: "Low REAC", hold: s.l, nof: "Foreclosure notice", redev: "Redevelopment", ten: "Tenants", not: "Transfer"}[s.k] || s.l) + (s.k === "hold" ? "" : w);
 }
 function renderOwnerList() {
   var D = S.data, ids = filteredOwners();
@@ -2795,7 +3089,9 @@ var STATE_NAMES = {DC: "Washington, DC", MD: "Maryland", VA: "Virginia", NY: "Ne
 /* "local:dmv" (DC area), "local:hr" (Hampton Roads), "out" (outside DC/MD/VA), "st:XX", "city:XX|City" */
 var DMV_CITIES = /^(Washington|Bethesda|Chevy Chase|Silver Spring|Rockville|Gaithersburg|Kensington|Takoma Park|Potomac|North Bethesda|Germantown|Wheaton|College Park|Hyattsville|Greenbelt|Upper Marlboro|Largo|Bowie|Lanham|Landover|Laurel|Riverdale|Capitol Heights|Clinton|Fort Washington|Oxon Hill|Arlington|Alexandria|McLean|Tysons|Vienna|Falls Church|Fairfax|Reston|Herndon|Great Falls|Annandale|Springfield|Columbia|Burtonsville|Beltsville|Olney|Derwood|Mount Rainier|Brentwood|Cheverly|Suitland|District Heights|Temple Hills|Mitchellville|Leesburg|Chantilly|Vienna)$/;
 var HR_CITIES = /^(Norfolk|Virginia Beach|Chesapeake|Portsmouth|Newport News|Hampton|Suffolk|Yorktown|Williamsburg|Smithfield|Poquoson|Carrollton|Gloucester|Fort Monroe)$/;
-function hqArea(h) { if (!h) return ""; if (h.s === "DC" || (h.s !== "DC" && DMV_CITIES.test(h.c) && (h.s === "MD" || h.s === "VA"))) return "dmv"; if (h.s === "VA" && HR_CITIES.test(h.c)) return "hr"; return ""; }
+var BALT_CITIES = /^(Baltimore|Towson|Pikesville|Owings Mills|Catonsville|Dundalk|Parkville|Timonium|Lutherville|Hunt Valley|Cockeysville|Glen Burnie|Linthicum|Linthicum Heights|Halethorpe|Essex|Rosedale|Nottingham|Windsor Mill|Gwynn Oak|Randallstown|Reisterstown|Middle River|Brooklyn|Brooklyn Park|Sparks|Sparks Glencoe|Stevenson|Lutherville Timonium)$/;
+var NOVA_FAR = /^(Winchester|Fredericksburg|Stafford|Warrenton|Front Royal|Berryville|Manassas|Manassas Park|Woodbridge|Dumfries|Triangle|Gainesville|Haymarket|Bristow|Leesburg|Ashburn|Sterling|Dulles|Chantilly|Centreville|Lorton|Burke|Oakton|Stephens City|Purcellville|Lake Ridge|Dale City|Quantico|Falmouth)$/;
+function hqArea(h) { if (!h) return ""; if (h.s === "DC" || (h.s !== "DC" && DMV_CITIES.test(h.c) && (h.s === "MD" || h.s === "VA")) || (h.s === "VA" && NOVA_FAR.test(h.c))) return "dmv"; if (h.s === "MD" && BALT_CITIES.test(h.c)) return "balt"; if (h.s === "VA" && HR_CITIES.test(h.c)) return "hr"; return ""; }
 function hqMatch(h, f) {
   var q = String(f || "").toLowerCase().replace(/\s+/g, " ").trim();
   if (!q) return true;
@@ -2809,7 +3105,7 @@ function hqMatch(h, f) {
 /* local first: DC area, then Hampton Roads, then the rest of DC/MD/VA, then other states A-Z */
 function hqSortKey(h) {
   if (!h) return "9";
-  var a = hqArea(h), rank = a === "dmv" ? (h.s === "DC" ? "0" : "1") : a === "hr" ? "2" : (h.s === "MD" || h.s === "VA") ? "3" : "4";
+  var a = hqArea(h), rank = a === "dmv" ? (h.s === "DC" ? "0" : "1") : a === "balt" ? "2" : a === "hr" ? "3" : (h.s === "MD" || h.s === "VA") ? "4" : "5";
   return rank + "|" + h.s + "|" + h.c;
 }
 function hqText(h) { return h ? (h.c ? h.c + ", " : "") + h.s : ""; }
@@ -3062,7 +3358,7 @@ function drawOwnerMap(ps) {
 }
 var _bmap = null, _blayer = null;
 /* ---- Map tab: every filtered owner's properties, or one owner's with a star on the HQ ---- */
-var REG_COL = {hampton: "#4285f4", dc: "#ea8600", montgomery: "#12b5cb", princegeorges: "#a142f4"};
+var REG_COL = {hampton: "#4285f4", dc: "#ea8600", montgomery: "#12b5cb", princegeorges: "#a142f4", baltimore: "#e52592", nova: "#7cb342"};
 var MS = {owner: -1, shown: 40, q: "", hq: false, marks: {}};
 var STAR_SVG = '<svg viewBox="0 0 24 24"><polygon points="12 1.6 15.2 8.2 22.5 9.2 17.2 14.3 18.5 21.5 12 18 5.5 21.5 6.8 14.3 1.5 9.2 8.8 8.2" fill="#fbbc04" stroke="#202124" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 function ownerRegions(o) {
@@ -3150,7 +3446,7 @@ function renderMapSide() {
     rows.forEach(function (x, k) { x.rank = k + 1; });
     var allU = rows.reduce(function (s0, x) { return s0 + x.u; }, 0), nAll = rows.length;
     if (q) rows = rows.filter(function (x) { return x.o.n.toLowerCase().indexOf(q) >= 0 || hqText(x.o.hq).toLowerCase().indexOf(q) >= 0; });
-    h += '<div class="ms-h"><div class="ttl">Largest owners</div><div class="small muted">' + fmtN(nAll) + " owners · " + fmtN(allU) + " units" + (S.region ? " in " + REG_NAMES[S.region] : " across all four markets") + ' · ranked by units</div>' +
+    h += '<div class="ms-h"><div class="ttl">Largest owners</div><div class="small muted">' + fmtN(nAll) + " owners · " + fmtN(allU) + " units" + (S.region ? " in " + REG_NAMES[S.region] : " across every market") + ' · ranked by units</div>' +
       '<div class="seg" id="msRegion"></div><input class="ms-find" id="msFind" placeholder="Find an owner or HQ city" value="' + esc(MS.q) + '"></div><div class="mo-list" id="msList">';
     rows.slice(0, MS.shown).forEach(function (x) {
       h += '<div class="mo" data-i="' + x.i + '"><div class="rk">' + x.rank + '</div><div class="nm" title="' + esc(x.o.n) + '">' + esc(x.o.n) + '</div><div class="un">' + fmtN(x.u) + (S.region && x.tot > x.u ? " <small>of " + fmtN(x.tot) + "</small>" : " <small>units</small>") + "</div>" +
@@ -3189,7 +3485,7 @@ function renderMapSide() {
     if (!hq.ll) h += '<div class="small muted">Could not be placed on the map.</div>';
     else {
       if (hq.ap) h += '<div class="small muted">Only the city is on record, so the star marks ' + esc(hq.c) + ", not a street address.</div>";
-      if (!hqNear(hq)) h += '<div class="small muted">Outside the four markets, so it is not in the view below.</div>';
+      if (!hqNear(hq)) h += '<div class="small muted">Outside the markets we cover, so it is not in the view below.</div>';
       h += '<button class="btn sm" id="msHq">' + (MS.hq ? "Back to the properties" : hqNear(hq) ? "Zoom to the HQ" : "Show the HQ on the map") + "</button>";
     }
   }
@@ -3263,10 +3559,14 @@ function openProp(id) {
     p.C.map(function (c) { return "<tr><td>" + esc(fmtDate(c.date)) + "</td><td>" + esc(c.buyer || c.buyerRec || "-") + '<div class="muted small">from ' + esc(c.seller || "-") + (c.lb ? " · listed by " + esc(c.lb) : "") + (c.cap ? " · " + c.cap + "% cap" : "") + '</div></td><td class="num">' + fmtM(c.price) + '</td><td class="num">' + fmtM(c.ppu) + "</td></tr>"; }).join("") + "</tbody></table>";
   if ((p.X || []).length) h += '<div class="dr-sec">TOPA filings (DHCD)</div><table class="dtab"><thead><tr><th>Date</th><th>Filing</th><th class="num">Price</th></tr></thead><tbody>' +
     p.X.slice(0, 25).map(function (x) { return "<tr><td>" + esc(fmtDate(x.date)) + "</td><td>" + esc(x.kind) + '<div class="muted small">' + esc([x.type, x.units ? x.units + " units" : "", x.buyer ? "Buyer " + x.buyer : "", x.seller ? "Seller " + x.seller : "", x.foia ? "FOIA " + x.foia : ""].filter(Boolean).join(" · ")) + '</div></td><td class="num">' + fmtM(x.price) + "</td></tr>"; }).join("") + "</tbody></table>";
-  if ((p.D || []).length) h += '<div class="dr-sec">Substitute trustee filings (DC Recorder)</div><table class="dtab"><thead><tr><th>Recorded</th><th>Lender / trustee</th><th>Borrower</th></tr></thead><tbody>' +
-    p.D.map(function (f) { return '<tr><td class="nw">' + esc(fmtDate(f.date)) + '<div class="muted small">' + esc(rel(f.date)) + "</div></td><td>" + esc((f.lenders || []).join(", ") || "-") +
-      '<div class="muted small">Trustee: ' + esc((f.trustees || []).join(", ") || "-") + (f.deed ? " · deed of trust " + esc(f.deed) : "") + "</div></td><td>" + esc((f.borrowers || []).join(", ") || "-") +
-      (f.link ? '<div class="small"><a target="_blank" rel="noopener" href="' + esc(f.link) + '">Filing ' + esc(f.doc) + "</a></div>" : "") + "</td></tr>"; }).join("") + "</tbody></table>" +
+  if ((p.D || []).length) h += '<div class="dr-sec">Land-record filings (' + esc(p.D[0].src || "DC Recorder") + ')</div><table class="dtab"><thead><tr><th>Recorded</th><th>Filing</th><th>Parties</th></tr></thead><tbody>' +
+    p.D.map(function (f) {
+      var parties = [f.from && f.from.length ? "From " + f.from.join(", ") : "", f.to && f.to.length ? "To " + f.to.join(", ") : "", f.lenders && f.lenders.length ? "Lender: " + f.lenders.join(", ") : "",
+        f.trustees && f.trustees.length ? "Trustee: " + f.trustees.join(", ") : "", f.borrowers && f.borrowers.length ? "Borrower: " + f.borrowers.join(", ") : "", f.court || ""].filter(Boolean);
+      return '<tr><td class="nw">' + esc(fmtDate(f.date)) + '<div class="muted small">' + esc(rel(f.date)) + "</div></td><td>" + esc(rodLabel(f)) +
+        '<div class="small">' + (f.link ? '<a target="_blank" rel="noopener" href="' + esc(f.link) + '">Filing ' + esc(f.doc) + "</a>" : '<span class="muted">' + esc(f.doc ? (/\//.test(f.doc) ? "Book / page " : "No. ") + f.doc : "") + "</span>") + "</div></td><td>" +
+        (parties.length ? parties.map(function (x) { return "<div>" + esc(x) + "</div>"; }).join("") : "-") + (f.deed ? '<div class="muted small">Deed of trust ' + esc(f.deed) + "</div>" : "") + "</td></tr>";
+    }).join("") + "</tbody></table>" +
     (function () {
       /* what the land records say happened next (LoanID reads the chain of title), once per distinct story */
       var seen = {}, out = "";
@@ -3490,11 +3790,11 @@ function dataModal() {
   openModal('<div class="mh"><div><div class="t">Where this comes from</div><div class="s">Built ' + esc(fmtDate(D.built.at.slice(0, 10))) + " (" + esc(ago(D.built.at)) + ")" + (D.built.by ? " by " + esc(who(D.built.by)) : "") + '</div></div><button class="dr-x" style="position:static;margin-left:auto" onclick="closeModal()">&times;</button></div>' +
     '<div class="mb howto"><div class="srcgrid">' + reg +
     '<div class="k">PBS8 (HUD)</div><div>HAP contracts as of ' + esc(fmtDate(src.pbs8)) + '</div><div class="k">TOPA Tracker</div><div>DHCD filings, updated ' + esc(ago(src.topa)) + "</div></div>" +
-    '<ol style="margin-top:14px"><li><b>Properties</b> are merged across sources on street plus overlapping house numbers, inside a market. DC Recorder filings join on square and lot.</li>' +
+    '<ol style="margin-top:14px"><li><b>Properties</b> are merged across sources on street plus overlapping house numbers, inside a market. Land-record filings join on the tax lot (DC square and lot, Montgomery tax account).</li>' +
     "<li><b>Owners</b> are grouped on Reonomy's company, CoStar's true buyer, Yardi's parent owner, HUD's owner participant ID, a shared mailing office and a corporate email domain. A single joint-venture LLC cannot fuse two established sponsors, and public agencies only group at their own office.</li>" +
-    "<li><b>Why-call-now</b> is computed live from dates: loan maturities and prepayment windows (Trepp, county mortgages), HAP expirations and below-market rents (PBS8), offers of sale, foreclosure and redevelopment filings (TOPA), substitute-trustee appointments (DC Recorder), distress and hold period. Like LoanID, dated filings fade with age and a hold period only counts when no loan is running. Larger properties weigh more.</li>" +
-    "<li><b>Claude</b> can answer from Owner 360 through the Greysteel connector (owner360_search, owner360_owner, owner360_events). This page refreshes its snapshot in the background, at most once a day.</li></ol>" +
-    '<div class="note">Rebuild pulls the newest PBS8, LoanID and TOPA data through the sign-in Worker (~75 MB), rebuilds in your browser and saves it for everyone. Notes and statuses are never touched. Use it after a LoanID upload, a TOPA import, or after marking "Not this owner".</div>' +
+    "<li><b>Why-call-now</b> is computed live from dates: loan maturities and prepayment windows (Trepp, county mortgages), HAP expirations and below-market rents (PBS8), offers of sale, foreclosure and redevelopment filings (TOPA), land-record filings (substitute trustees, foreclosure notices and sales, loan assignments, Montgomery court cases), distress and hold period. Like LoanID, a property scores on its largest live loan; a refinanced or released loan is history. Like LoanID, dated filings fade with age and a hold period only counts when no loan is running. Larger properties weigh more.</li>" +
+    "<li><b>Claude</b> can answer from Owner 360 through the Greysteel connector (owner360_search, owner360_owner, owner360_events). This page refreshes its snapshot in the background, at most once a week.</li></ol>" +
+    '<div class="note">Rebuild pulls the newest PBS8, LoanID and TOPA data through the sign-in Worker (~110 MB), rebuilds in your browser and saves it for everyone. Notes and statuses are never touched. Use it after a LoanID upload, a TOPA import, or after marking "Not this owner".</div>' +
     '<div id="rbBox" hidden><div class="prog"><i id="rbBar"></i></div><div class="small muted" id="rbMsg"></div></div></div>' +
     '<div class="mf"><span class="small muted">' + fmtN(D.owners.length) + " owner groups · " + fmtN(D.props.length) + ' properties</span><span class="ml-auto"></span><button class="btn" onclick="closeModal()">Close</button><button class="btn primary" id="rbGo">Rebuild now</button></div>');
   $("rbGo").onclick = rebuild;
@@ -3555,7 +3855,7 @@ async function rebuild() {
    default 24-month signal window uploads, so one person's setting never changes
    everyone's answers. Outreach notes are not uploaded: the Worker reads them live.
    Bump SNAP_VER when the row shape changes. */
-var SNAP_VER = "o1";
+var SNAP_VER = "o2";
 function snapClean(o) {   /* drop empty values so stored records stay small */
   if (Array.isArray(o)) { var a = o.map(snapClean).filter(function (x) { return x != null && !(typeof x === "object" && !Array.isArray(x) && !Object.keys(x).length); }); return a.length ? a : null; }
   if (o && typeof o === "object") { var r = {}; Object.keys(o).forEach(function (k) { var v = snapClean(o[k]); if (v != null && v !== "" && v !== false && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) r[k] = v; }); return r; }
@@ -3564,7 +3864,7 @@ function snapClean(o) {   /* drop empty values so stored records stay small */
 function snapProp(p) {
   var loans = [];
   (p.T || []).forEach(function (t) { (t.loans || []).forEach(function (l) {
-    if (l.bal === 0) return;
+    if (l.bal === 0 || l.sup || l.rel) return;          /* paid off, refinanced or released: history */
     loans.push({lender: l.orig, type: isFac(l) ? facLabel(l) + " tranche (" + l.np + " properties share it)" : (l.src || l.deal), balance: l.bal > 0 ? l.bal : null, rate_pct: l.rate, matures: l.mat,
       prepay_opens: l.open, dscr: l.dscr, special_servicing: !!l.ss, watchlist: !!l.wl, delinquency: l.dq && !/^(current|performing|$)/i.test(l.dq) ? l.dq : null});
   }); });
@@ -3582,7 +3882,9 @@ function snapProp(p) {
     loans: loans.slice(0, 6), recorded_mortgages: loans.length ? null : morts.slice(0, 3), hap_contracts: hap.slice(0, 4), pbs8_property_id: pid,
     last_sale: sale ? {date: sale.date, price: sale.price, buyer: sale.buyer || sale.buyerRec, seller: sale.seller} : rs ? {date: rs.sale, price: rs.price} : null,
     latest_topa_filing: x ? {filing: x.kind, date: x.date, price: x.price, filings: p.X.length} : null,
-    substitute_trustee: d ? {recorded: d.date, lenders: d.lenders, trustees: d.trustees, filings: p.D.length} : null,
+    substitute_trustee: d && (d.code || "APPT") === "APPT" ? {recorded: d.date, lenders: d.lenders, trustees: d.trustees, filings: p.D.length} : null,
+    land_records: d ? {latest_filing: rodLabel(d), recorded: d.date, status: ROD_STATUS[d.st] || d.st || null, counted_in_score: !ROD_RESOLVED[d.st], sale_scheduled: d.sale && d.sale >= TODAY_ISO ? d.sale : null,
+      from: d.from, to: d.to, lenders: d.lenders, trustees: d.trustees, source: d.src, filings: p.D.length} : null,
     yardi: y ? {owner: y.owner, manager: y.mgr, status: y.status} : null,
     loanid_source: p.src.some(function (s) { return s !== "P" && s !== "X"; })});     /* the Worker turns this into the LoanID link */
 }
